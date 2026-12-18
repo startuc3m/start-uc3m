@@ -41,16 +41,14 @@ export function Ajustes() {
             <section className="set-group" aria-labelledby="s-gest">
               <h2 id="s-gest" className="set-h">Gestión</h2>
               <div className="card set-card">
-                <a className="set-row press" href="#/gestion"><Icon name="shield-check" className="set-ico" /><span className="grow"><span className="set-label">Tu cargo y permisos</span><span className="set-hint">{me.positionLabel} · qué puedes hacer y quién puede hacer qué</span></span><Icon name="chevron-right" className="t-soft" /></a>
-                {me.canPublish && <a className="set-row press" href="#/ofertas/publicar"><Icon name="plus" className="set-ico" /><span className="grow"><span className="set-label">Publicar oportunidad</span><span className="set-hint">Y ver a los interesados de las tuyas</span></span><Icon name="chevron-right" className="t-soft" /></a>}
+                <a className="set-row press" href="#/gestion"><Icon name="shield-check" className="set-ico" /><span className="grow"><span className="set-label">Tu cargo y permisos</span><span className="set-hint">{me.titleLabel} · qué puedes hacer y quién puede hacer qué</span></span><Icon name="chevron-right" className="t-soft" /></a>
+                {me.canPublish && <a className="set-row press" href="#/ofertas/publicar"><Icon name="plus" className="set-ico" /><span className="grow"><span className="set-label">Publicar oportunidad</span><span className="set-hint">Con el enlace donde se aplica</span></span><Icon name="chevron-right" className="t-soft" /></a>}
               </div>
             </section>
             <section className="set-group" aria-labelledby="s-priv">
               <h2 id="s-priv" className="set-h">Privacidad</h2>
               <div className="card set-card">
                 <Toggle label="Aparecer en Gente" hint="Otros socios pueden encontrarte." on={prefs.privacy.gente} onChange={set('privacy', 'gente')} />
-                <Toggle label="Mostrar mi correo en el perfil" on={prefs.privacy.email} onChange={set('privacy', 'email')} />
-                <Toggle label="CV para quien publica ofertas" hint="Solo cuando marcas «Me interesa»." on={prefs.privacy.cv} onChange={set('privacy', 'cv')} />
               </div>
             </section>
             <section className="set-group" aria-labelledby="s-tema">
@@ -77,7 +75,7 @@ export function Ajustes() {
   );
 }
 
-const PERKS = [['ticket', 'Venta anticipada de entradas'], ['users', 'Cañas cada mes y cena de Navidad'], ['briefcase', 'Tablón de prácticas y empleo'], ['rocket', 'Descuento en Start Camp'], ['message-circle', 'Todos los canales de la comunidad'], ['badge-check', 'Tu carné con sellos y nivel']];
+const PERKS = [['ticket', 'Venta anticipada de entradas'], ['users', 'Cañas cada mes y cena de Navidad'], ['briefcase', 'Tablón de prácticas y empleo'], ['rocket', 'Descuento en Start Camp'], ['message-circle', 'Todos los canales de la comunidad'], ['badge-check', 'Tu carné con QR, puntos y sellos']];
 
 // Membresía (dentro de la app, para quien ya es socio).
 export function Socio() {
@@ -110,10 +108,10 @@ export function HazteSocio() {
   const [email, setEmail] = useState('');
   const [err, setErr] = useState('');
   const [step, setStep] = useState('plan'); // plan → paying → done
-  // Pagar no da acceso (regla 4.6 de docs/panel-roles.md, PR #87): la solicitud queda
-  // pendiente hasta que IT o la Junta la autoricen y llegue la invitación por correo.
+  // Pagar el Neon Pass da acceso al momento: el webhook de Stripe crea la cuenta y la
+  // membresía, y llega un correo para entrar (docs/panel-modelo.md).
   const pay = async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setErr('Escribe tu correo: ahí te llegará la invitación.'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setErr('Escribe tu correo: ahí te llegará el acceso.'); return; }
     setErr(''); setStep('paying');
     await Promise.all([api('member.join', { plan, email }), new Promise((ok) => setTimeout(ok, 1100))]);
     setStep('done');
@@ -124,13 +122,10 @@ export function HazteSocio() {
       <div className="hazte-ok">
         <span className="aldia-check" style={{ transform: 'none', opacity: 1 }}><Icon name="check" size={30} stroke={3} /></span>
         <h1 className="t-display">Pago recibido_</h1>
-        <p>Ya eres socio de Start para la temporada 26/27.</p>
-        <ol className="hazte-steps">
-          <li className="is-done"><b>Pago hecho</b><span>Te hemos mandado el recibo a {email}.</span></li>
-          <li className="is-now"><b>IT o la Junta activan tu cuenta</b><span>Suele tardar uno o dos días.</span></li>
-          <li><b>Te llega la invitación</b><span>Entras, completas tu perfil y tienes tu carné.</span></li>
-        </ol>
-        <a className="btn btn--lime btn--block press" href="#/acceso">Volver al inicio</a>
+        <p>Gracias por hacerte socio de Start. En cuanto se confirme el pago te llega un correo con tu número de socio.</p>
+        <p>Mientras, crea tu cuenta del área de socios: eventos, puntos, sellos, oportunidades y tu carné. Te lleva un minuto.</p>
+        <a className="btn btn--lime btn--block press" href="#/crear-cuenta">Crear mi cuenta del área de socios <Icon name="arrow-right" size={18} /></a>
+        <a className="btn btn--block btn-glass press" href="#/acceso">Volver al inicio</a>
       </div>
     </div>
   );
@@ -159,7 +154,7 @@ export function HazteSocio() {
         <div className="field">
           <label htmlFor="hz-mail">Tu correo</label>
           <input id="hz-mail" className="input" type="email" inputMode="email" autoComplete="email" placeholder="nombre@alumnos.uc3m.es" value={email} onChange={(e) => { setEmail(e.target.value); setErr(''); }} aria-invalid={Boolean(err)} aria-describedby={err ? 'hz-err' : 'hz-hint'} />
-          {err ? <p id="hz-err" className="err">{err}</p> : <p id="hz-hint" className="t-soft" style={{ fontSize: 13 }}>Al pagar, IT o la Junta activan tu cuenta y te llega la invitación a este correo.</p>}
+          {err ? <p id="hz-err" className="err">{err}</p> : <p id="hz-hint" className="t-soft" style={{ fontSize: 13 }}>Al pagar te llega a este correo el acceso al área de socios.</p>}
         </div>
         <div className="hazte-cta">
           <button className="btn btn--block btn-apple press" onClick={pay} disabled={step !== 'plan'}>{step === 'paying' ? 'Pagando…' : <>Pagar con <AppleLogo /> Pay</>}</button>

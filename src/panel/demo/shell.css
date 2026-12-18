@@ -225,7 +225,7 @@
 .btn-glass { background: #ffffff1f; color: #fff; border: 1px solid #ffffff3d; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
 .btn-text { color: #fff; font-weight: 600; min-height: 46px !important; }
 .acceso-join { text-align: center; color: #ffffffb3; font-size: 15px; margin-top: 4px; }
-.acceso-join a { color: var(--lime); font-weight: 700; margin-left: 4px; }
+.acceso-join a { color: var(--lime); font-weight: 700; display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
 .acceso-form { display: flex; flex-direction: column; gap: 14px; background: none; margin: 0; padding: 0; color: var(--ink); }
 @media (min-width: 1024px) {
   .acceso { flex-direction: row; }
@@ -530,12 +530,11 @@
   .side-gest a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 8px; color: var(--ink-soft); font-weight: 600; font-size: 15px; }
   .side-gest a[aria-current='page'] { background: var(--paper-2); color: var(--ink); }
   .side-gest a[aria-current='page'] .ico { color: var(--brand-text); }
-  .side-gest a:hover { background: var(--paper-2); }
   .pd-side .me { padding: 6px 6px 6px 10px; gap: 4px; }
   .pd-side .me.is-on { box-shadow: inset 0 0 0 1.5px var(--brand-text); }
   .me-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 4px 0; }
   .me-gear { width: 38px; height: 38px; flex: none; border-radius: 99px; display: grid; place-items: center; color: var(--ink-soft); transition: background-color 120ms ease, color 120ms ease; }
-  .me-gear:hover, .me-gear[aria-current='page'] { background: var(--surface); color: var(--brand-text); }
+  .me-gear[aria-current='page'] { background: var(--surface); color: var(--brand-text); }
 }
 
 /* Gestión: cifras arriba; en el ordenador, acciones en rejilla y todo más visual */
@@ -594,7 +593,7 @@
 .otp-demo { font-size: 13px; color: var(--ink-soft); text-align: center; }
 .otp-demo b { color: var(--brand-text); letter-spacing: .1em; }
 .otp-links { display: flex; justify-content: space-between; }
-.link-btn { color: var(--brand-text); font-weight: 600; font-size: 14px; }
+.link-btn { color: var(--brand-text); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .otp-box { animation: none !important; } }
 
 /* Hojas: el contenido nunca es más ancho que la hoja (nada de barra horizontal). */
@@ -607,3 +606,168 @@
    No necesita animarse (el indicador ya se desliza solo): se queda fuera de la transición. */
 .pd-tabbar { view-transition-name: none !important; }
 .pd-top { view-transition-name: none !important; }
+
+/* ---------- Revisión 17/12: QR por evento, accesibilidad y tableta ---------- */
+/* Carné: QR personal a la vista y textos de abajo legibles. */
+.carne .qr { display: block; cursor: pointer; }
+.carne .bottom { font-size: 12.5px; letter-spacing: .12em; }
+.qr-foot { color: var(--lavender); font-size: 14px; max-width: 30ch; text-wrap: balance; }
+/* Escáner del socio: visor de cámara con esquinas y la misma línea que barre el QR. */
+.scan-card { --qr: min(76vw, 300px); }
+.scan-view { position: relative; width: var(--qr); height: var(--qr); border-radius: 18px; background: #05051a; display: grid; place-items: center; overflow: hidden; margin: 6px 0; }
+.scan-corners { position: absolute; inset: 14%; background:
+  linear-gradient(var(--lime) 0 0) top left / 28px 4px no-repeat, linear-gradient(var(--lime) 0 0) top left / 4px 28px no-repeat,
+  linear-gradient(var(--lime) 0 0) top right / 28px 4px no-repeat, linear-gradient(var(--lime) 0 0) top right / 4px 28px no-repeat,
+  linear-gradient(var(--lime) 0 0) bottom left / 28px 4px no-repeat, linear-gradient(var(--lime) 0 0) bottom left / 4px 28px no-repeat,
+  linear-gradient(var(--lime) 0 0) bottom right / 28px 4px no-repeat, linear-gradient(var(--lime) 0 0) bottom right / 4px 28px no-repeat; }
+.scan-help { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 22ch; color: var(--lavender); font-size: 14px; text-align: center; }
+.scan-view.is-scanning .qr-beam { animation: qr-scan 900ms cubic-bezier(.77,0,.175,1) both; }
+@media (prefers-reduced-motion: reduce) { .scan-view.is-scanning .qr-beam { animation: pd-fade 300ms ease both; } }
+
+/* Objetivos táctiles: «Ver todo» y similares llegan a 44 px sin cambiar cómo se ven. */
+.section-h .link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; margin: -12px -6px; }
+
+/* Calendario: días pasados con contraste suficiente y etiquetas legibles. */
+.cal-day.is-past { opacity: 1; color: var(--ink-soft); }
+.cal-lbl { font-size: 10.5px; letter-spacing: .04em; color: var(--ink-soft); }
+.cal-day.has-ev.is-past .cal-stamp { opacity: .7; }
+
+/* Tiras que se desplazan en horizontal: foco visible y un degradado que avisa de que hay más. */
+.sellos:focus-visible, .pills:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; border-radius: 8px; }
+.sellos, .toolbar .pills { mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+@media (min-width: 1024px) { .two-col--profile .sellos, .pd-screen--persona .sellos { mask-image: none; -webkit-mask-image: none; } }
+
+/* Formularios: el ejemplo va debajo del campo, no dentro (no parece ya escrito). */
+.field-hint { font-size: 13px; color: var(--ink-soft); margin: 0; }
+
+/* Gestión: dos columnas que caben en el móvil sin desplazar. */
+.matrix { min-width: 0; }
+.matrix thead th { width: 26%; }
+.matrix-sub { display: block; font-family: var(--f-body); font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 500; margin-top: 2px; }
+.matrix tbody th { min-width: 0; }
+
+/* Tableta (640–1023 px): una columna centrada como en el móvil y la barra de abajo alineada con ella. */
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .pd-screen { width: 100%; max-width: 640px; margin-inline: auto; padding-inline: 24px; }
+  .pills, .sellos { margin-inline: -24px; padding-inline: 24px; }
+}
+.cal-day.has-ev.is-past .cal-stamp { opacity: 1; }
+.som-in { min-width: 44px; min-height: 44px; }
+.som-cta { min-height: 44px; }
+.aldia .link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; }
+.cal-day.is-today.has-ev .cal-stamp .num { color: var(--ink-fixed); }
+/* Hoy con evento: la etiqueta del evento manda; «hoy» ya lo dice el aro del día. */
+.cal-day.is-today.has-ev::after { content: none; }
+.cal-day.is-today.has-ev .cal-stamp { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand-text); }
+/* Ventanas de QR: el título no pasa por debajo del botón de cerrar. */
+.qr-card > .t-mono { padding-inline: 44px; text-wrap: balance; }
+
+/* ===== Revisión de diseño 17/12 (better-layout, mobile-native, viewport-audit) ===== */
+
+/* Ofertas: se aplica fuera (decisión 0008). «Aplicar» es la acción principal; «Me interesa», la secundaria. */
+.cta-pair { display: flex; gap: 12px; }
+.cta-pair > .btn--block { flex: 1; min-width: 0; }
+.cta-pair > .btn:not(.btn--block) { flex: none; }
+
+/* Filas de enlace que son botones (Ver CV) */
+button.link-row { width: 100%; text-align: start; background: none; color: inherit; font: inherit; }
+
+/* 5. Zonas táctiles de al menos 44 px sin cambiar cómo se ven: se amplía la zona que se toca. */
+.tabs a, .tabs button { display: inline-flex; align-items: center; min-height: 44px; padding-bottom: 0; }
+.pill, .cal-nav, .type-picker .type, .cv-file .btn--icon, .ev-list .btn { position: relative; }
+.pill::after, .cal-nav::after, .ev-list .btn::after { content: ''; position: absolute; inset: -4px; }
+.type-picker .type::after { content: ''; position: absolute; inset: -3px -2px; }
+.cv-file .btn--icon::after { content: ''; position: absolute; inset: -2px; }
+.cv-file { gap: 12px; }
+
+/* 6. En el iPhone, un campo con letra menor de 16 px hace zoom al tocarlo. */
+.select-pill select { font-size: 16px; }
+
+@media (min-width: 1024px) {
+  /* 8. Formularios y ajustes a una anchura cómoda de leer y rellenar. */
+  .form, .set-groups, .set-me { max-width: 680px; width: 100%; }
+  /* Eventos: el calendario a la izquierda y la lista a la derecha, en vez de un calendario a todo lo ancho. */
+  .two-col--events .col-main { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); column-gap: 32px; row-gap: 16px; align-items: start; }
+  .two-col--events .col-main > .cal { grid-column: 1; grid-row: 1 / span 3; position: sticky; top: 24px; }
+  .two-col--events .col-main > :not(.cal) { grid-column: 2; }
+}
+
+/* 9. Efectos de ratón solo donde hay ratón: en táctil se quedarían pegados tras tocar. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .pd-side nav a:hover, .side-gest a:hover { background: var(--paper-2); }
+  .me-gear:hover { background: var(--surface); color: var(--brand-text); }
+}
+
+/* 5 (cont.). Segmentos y filas del ranking: altura táctil completa. */
+.segmented a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding-block: 0; }
+.rank-who { min-height: 44px; }
+.profile-actions .btn--icon, .ficha .btn--icon { width: 48px; flex: none; }
+.tabs a, .tabs button { min-width: 44px; justify-content: center; }
+
+/* 4 (cont.). Mapa a 320 px: el número de la familia baja de línea en vez de pegarse al nombre. */
+.zone-h { flex-wrap: wrap; column-gap: 6px; }
+.zone-h h2 { min-width: 0; overflow-wrap: anywhere; }
+
+/* Contraste en modo oscuro (axe): número de los sellos del calendario y «Cerrar sesión». */
+.cal-day.has-ev:not(.is-past) .cal-stamp .num { color: var(--ink-fixed); }
+.pd[data-theme='dark'] .set-out { color: #ff8a9c; }
+
+/* Hoy en el calendario: el aro con sombra y relleno suave, y «hoy» más legible. */
+.cal-day.is-today .cal-n {
+  background: color-mix(in srgb, var(--brand-text) 10%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--brand-text), 0 4px 12px color-mix(in srgb, var(--brand-text) 35%, transparent);
+}
+.cal-day.is-today::after { font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+.cal-day.is-today.has-ev .cal-stamp { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand-text), 0 6px 14px color-mix(in srgb, var(--brand-text) 40%, transparent); }
+
+/* Acceso por pasos (spec 001): los formularios van dentro del panel, en el sitio de los botones. */
+.acceso-join { margin: 0; }
+.acceso-step { display: flex; flex-direction: column; gap: 14px; }
+.acceso-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: #fff; font-weight: 600; font-size: 15px; align-self: flex-start; margin-left: -2px; }
+.acceso-step .acceso-h { font-size: 44px; margin: 0 0 4px; }
+.acceso-step .acceso-h:focus { outline: none; }
+.acceso-panel .t-intro { color: #ffffffb3; font-size: 15px; line-height: 1.5; margin: 0; }
+.acceso-panel .t-intro b { color: #fff; }
+.acceso-panel .acceso-form { color: #fff; }
+.acceso-panel .field label { color: var(--lavender); }
+.acceso-panel .input { border-color: transparent; }
+.acceso-panel .field-hint, .acceso-panel .t-hint { color: #ffffff99; font-size: 14px; margin: 0; }
+.acceso-panel .err { background: var(--danger); color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 14px; margin: 0; }
+.acceso-panel .link-btn { color: var(--lime); font-size: 15px; }
+.acceso-panel .or { color: #ffffff99; }
+.acceso-panel .or::before, .acceso-panel .or::after { background: #ffffff3d; }
+.acceso-panel .otp-box { border-color: transparent; }
+.acceso-panel .otp.is-err .otp-box { border-color: var(--danger); }
+.acceso-panel .otp:focus-within .otp-box.is-cur { border-color: var(--lime); box-shadow: 0 0 0 3px #d6ff4f55; }
+.acceso-demo { font-size: 12.5px; color: #ffffff80; margin: 0; }
+.acceso-demo b { color: var(--lime); letter-spacing: .1em; }
+.field-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.field-label { font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-soft); }
+@media (min-width: 1024px) {
+  .acceso-step .acceso-h { font-size: 60px; }
+  .acceso-panel .acceso-form, .acceso-panel .t-intro, .acceso-panel > .err { max-width: 420px; }
+}
+
+/* Alta: perfil inicial en 7 pasos (6 para socios) */
+.pill[aria-checked='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.alta .pill[aria-checked='true'] { animation: pd-pick 260ms cubic-bezier(.23,1,.32,1); }
+.alta h1:focus { outline: none; }
+.alta-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pills--wrap { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; mask-image: none; -webkit-mask-image: none; }
+.input-locked { position: relative; }
+.input-locked .input { background: var(--paper-2); padding-right: 44px; color: var(--ink-soft); }
+.input-locked .ico { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-soft); pointer-events: none; }
+.alta-radio { cursor: pointer; }
+.alta-radio input { width: 22px; height: 22px; margin: 0; accent-color: var(--cobalt); flex: none; }
+.alta-check { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; font-size: 15px; line-height: 1.4; cursor: pointer; }
+.alta-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--cobalt); flex: none; }
+.alta-check a { color: var(--brand-text); font-weight: 600; text-decoration: underline; }
+.cv-drop { padding: 20px; }
+.cv-row { display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); min-height: 56px; }
+.cv-row .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alta-cta .err { margin-bottom: 8px; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .alta .pill[aria-checked='true'] { animation: none; } }
+/* Alta en el móvil: todo lo que se toca mide al menos 44 px. */
+.alta-back { min-height: 44px; }
+.alta .pill, .alta .type-picker .type { min-height: 44px; }
+.alta .steps { flex: none; }

@@ -26,7 +26,7 @@ export const TYPE_COUNTS = {
   ISTP: 1, ISFP: 2, ESTP: 4, ESFP: 3,
 };
 
-// Sellos: uno por evento. Llega 24 h después del evento si Eventos, RRHH o la Junta confirman que asististe.
+// Sellos: como mucho uno por evento. Llega al escanear el QR del evento, junto con sus puntos.
 export const STAMPS = {
   ventas: { id: 'ventas', label: 'VENTAS', name: 'Taller de ventas', date: 'NOV 26', color: 'cyan' },
   camp: { id: 'camp', label: 'CAMP', name: 'Start Camp', date: 'NOV 26', color: 'lime' },
@@ -63,9 +63,9 @@ export const levelFor = (count) => {
   return { ...cur, next, count, progress: next ? (count - cur.from) / (next.from - cur.from) : 1 };
 };
 
-// Cada persona sigue el modelo de roles de la PR #87 (docs/panel-roles.md):
-// kind (socio | starter), department (solo starters), position (miembro | responsable | junta)
-// y manage_users. `role` y `dept` son alias de kind y department para las pantallas.
+// Cargos (docs/panel-modelo.md): `role` decide los permisos y solo vale 'socio' o 'junta'.
+// `title` es la etiqueta que se ve: socio y starter cuentan como socio; responsable y junta,
+// como junta. `department` es solo informativo («Starter · Marketing»).
 // Universidades de la Comunidad de Madrid (opciones del campo «Universidad»).
 export const UNIVERSIDADES = [
   { grupo: 'Públicas', nombres: [
@@ -95,35 +95,36 @@ export const UNIVERSIDADES = [
 ];
 export const UNIVERSIDAD_POR_DEFECTO = 'Universidad Carlos III de Madrid';
 
-const p = (id, name, career, course, role, dept, type, stamps, bio, extra = {}) => ({
+export const ROLE_OF = { socio: 'socio', starter: 'socio', responsable: 'junta', junta: 'junta' };
+const p = (id, name, career, course, title, department, type, stamps, bio, extra = {}) => ({
   id, name, initials: name.split(' ').map((w) => w[0]).slice(0, 2).join(''),
-  university: UNIVERSIDAD_POR_DEFECTO, career, course, role, dept, type, stamps, bio, linkedin: `https://www.linkedin.com/in/${id}-ejemplo`,
-  kind: role, department: dept, position: 'miembro', manage_users: false, permissions: [], ...extra,
+  university: UNIVERSIDAD_POR_DEFECTO, career, course, title, role: ROLE_OF[title], department, type, stamps, bio, linkedin: `https://www.linkedin.com/in/${id}-ejemplo`,
+  ...extra, ...(extra.title ? { role: ROLE_OF[extra.title] } : {}),
 });
 
 export const PEOPLE = [
   p('lucia', 'Lucía Martín', 'ADE', '3.º', 'starter', 'Marketing', 'ENFJ', ['camp', 'build', 'skills', 'canas', 'pitch', 'rural', 'next'], 'Me interesan el growth y las marcas que empiezan.', { isNew: false }),
   p('pablo', 'Pablo Herrera', 'Ing. Informática', '2.º', 'socio', null, 'INTP', ['camp', 'build'], 'Backend, bots y cualquier cosa con datos.'),
-  p('marta', 'Marta Gil', 'Derecho', '4.º', 'starter', 'Legal', 'ISTJ', ['camp', 'canas', 'skills'], 'Contratos de startups y propiedad intelectual.', { position: 'responsable' }),
+  p('marta', 'Marta Gil', 'Derecho', '4.º', 'starter', 'Legal', 'ISTJ', ['camp', 'canas', 'skills'], 'Contratos de startups y propiedad intelectual.', { title: 'responsable' }),
   p('diego', 'Diego Romero', 'Economía', '3.º', 'socio', null, 'ESTP', ['camp', 'canas', 'pitch', 'invest'], 'Inversión early stage. Siempre en las cañas.'),
   p('sara', 'Sara Núñez', 'Diseño', '1.º', 'socio', null, 'INFP', ['camp'], 'Ilustración, branding y tipografía.', { isNew: true, university: 'Universidad Complutense de Madrid' }),
-  p('hugo', 'Hugo Blanco', 'Ing. Industrial', '4.º', 'starter', 'Eventos', 'ENTJ', ['camp', 'build', 'canas', 'pitch', 'rural'], 'Montando el Start Camp desde el primer día.', { position: 'responsable' }),
+  p('hugo', 'Hugo Blanco', 'Ing. Industrial', '4.º', 'starter', 'Eventos', 'ENTJ', ['camp', 'build', 'canas', 'pitch', 'rural'], 'Montando el Start Camp desde el primer día.', { title: 'responsable' }),
   p('nora', 'Nora Prieto', 'Periodismo', '2.º', 'socio', null, 'ENFP', [], 'Recién llegada. Quiero aprender a contar startups.', { isNew: true }),
   p('ivan', 'Iván Soler', 'Matemáticas', '1.º', 'socio', null, 'INTJ', [], 'Modelos, finanzas y ajedrez.', { isNew: true, university: 'Universidad Autónoma de Madrid' }),
   p('elena', 'Elena Vidal', 'ADE + Derecho', '2.º', 'socio', null, 'ESFJ', ['canas'], 'Me encanta organizar cosas con gente.', { isNew: true }),
   p('mario', 'Mario Ortega', 'Ing. Telemática', '3.º', 'socio', null, 'ISTP', [], 'Hardware y prototipos rápidos.', { isNew: true }),
   p('paula', 'Paula Torres', 'Marketing', '1.º', 'socio', null, 'ENFP', [], 'Contenido y redes.', { isNew: true }),
   p('carla', 'Carla Ruiz', 'Ing. Informática', '2.º', 'starter', 'IT', 'ENTP', ['camp', 'build', 'skills'], 'Front y diseño de producto.'),
-  p('gema', 'Gema Castro', 'Publicidad', '3.º', 'starter', 'Marketing', 'ISFJ', ['camp', 'canas', 'skills', 'pitch'], 'Fotos de todos los eventos (sí, también tuyas).', { position: 'responsable' }),
-  p('andres', 'Andrés León', 'Comunicación', '2.º', 'starter', 'RRHH', 'ESFP', ['camp', 'canas'], 'Entrevistas y bienvenida a la gente nueva.', { position: 'responsable', permissions: ['startskills'] }),
-  p('lidia', 'Lidia Wang', 'Bellas Artes', '4.º', 'starter', 'Junta', 'INFJ', ['camp', 'build', 'skills', 'canas', 'pitch', 'rural', 'next', 'invest'], 'Brand kit 26/27. Si ves algo lima, fui yo.', { position: 'junta', permissions: ['startskills', 'eventos', 'blog'] }),
+  p('gema', 'Gema Castro', 'Publicidad', '3.º', 'starter', 'Marketing', 'ISFJ', ['camp', 'canas', 'skills', 'pitch'], 'Fotos de todos los eventos (sí, también tuyas).', { title: 'responsable' }),
+  p('andres', 'Andrés León', 'Comunicación', '2.º', 'starter', 'RRHH', 'ESFP', ['camp', 'canas'], 'Entrevistas y bienvenida a la gente nueva.', { title: 'responsable' }),
+  p('lidia', 'Lidia Wang', 'Bellas Artes', '4.º', 'starter', 'Junta', 'INFJ', ['camp', 'build', 'skills', 'canas', 'pitch', 'rural', 'next', 'invest'], 'Brand kit 26/27. Si ves algo lima, fui yo.', { title: 'junta' }),
   p('jorge', 'Jorge Vela', 'Ing. Informática', '4.º', 'socio', null, 'ENTP', ['camp', 'build'], 'Fundando mi primera startup de edtech.'),
   p('ines', 'Inés Ramos', 'Física', '3.º', 'socio', null, 'ENTP', ['skills'], 'Deep tech y energía.'),
 ];
 
 export const ME = {
   id: 'alvaro', name: 'Álvaro Carpintero', initials: 'AC', university: UNIVERSIDAD_POR_DEFECTO, career: 'Ing. Informática', course: '3.º',
-  role: 'starter', dept: 'IT', kind: 'starter', department: 'IT', position: 'miembro', manage_users: true, permissions: ['startskills'], public_consent: true, photo: true,
+  title: 'starter', role: 'socio', department: 'IT', public_consent: true, photo: true,
   type: 'ENTP', number: 42, stamps: ['camp', 'build', 'canas', 'skills', 'pitch'],
   bio: 'Construyo la web y el área de socios de Start.', linkedin: 'https://www.linkedin.com/in/ejemplo',
   interests: ['growth', 'astro'], onboarded: true,
@@ -132,7 +133,7 @@ export const ME = {
   member: { season: '26/27', until: '31 ago 2027', since: 2025 },
 };
 
-// CV de ejemplo de cada persona (privado: solo lo ve quien publica una oferta a la que se apunta).
+// CV de ejemplo de cada persona. Es información general del perfil: lo ven los demás socios (decisión 0009).
 export const CVS = {
   lucia: '2 págs · actualizado 3 nov', pablo: '1 pág · actualizado 20 oct', marta: '1 pág · actualizado 8 nov',
   diego: '2 págs · actualizado 1 nov', sara: '1 pág · actualizado 15 nov', hugo: '1 pág · actualizado 30 oct',
@@ -152,43 +153,43 @@ export const COMPANIES = {
 
 export const OFFERS = [
   {
-    id: 'growth', posted: '2026-11-18', closes: '2026-12-05', title: 'Prácticas de growth', company: 'lumen', kind: 'Prácticas', kindColor: 'cyan', deadline: 'Hasta el 5 dic',
+    id: 'growth', apply: 'https://example.com/lumen/growth', posted: '2026-11-18', closes: '2026-12-05', title: 'Prácticas de growth', company: 'lumen', kind: 'Prácticas', kindColor: 'cyan', deadline: 'Hasta el 5 dic',
     place: 'Híbrida · Madrid', duration: '6 meses', hours: '20 h/semana', pay: 'Remunerada', cover: 'oficina',
     desc: 'Buscan a alguien de ADE, Marketing o Economía para el equipo de crecimiento: campañas, análisis de datos y pruebas A/B. 20 h a la semana, remunerado y compatible con clases.',
     contact: 'Hugo', interested: ['lucia', 'diego', 'sara', 'hugo', 'marta', 'pablo', 'gema', 'andres', 'carla', 'jorge', 'ines', 'lidia'], isNew: true,
   },
   {
-    id: 'astro', posted: '2026-11-20', closes: '2026-12-10', title: 'Desarrollo web con Astro', company: 'start', kind: 'Proyecto', kindColor: 'lavender', deadline: 'Hasta el 10 dic',
+    id: 'astro', apply: 'mailto:startuc3m@gmail.com?subject=Proyecto%20web%20con%20Astro', posted: '2026-11-20', closes: '2026-12-10', title: 'Desarrollo web con Astro', company: 'start', kind: 'Proyecto', kindColor: 'lavender', deadline: 'Hasta el 10 dic',
     place: 'Remoto', duration: '3 meses', hours: '5 h/semana', pay: 'Voluntario', cover: 'equipo',
     desc: 'Ayúdanos con la web de Start: páginas nuevas, rendimiento y el área de socios. Aprendes Astro, React y a trabajar con PRs revisadas.',
     contact: 'Álvaro', interested: ['pablo', 'carla', 'jorge', 'ines'], mine: true,
   },
   {
-    id: 'analista', posted: '2026-11-02', closes: '2026-12-15', title: 'Analista de inversión junior', company: 'arrayan', kind: 'Prácticas', kindColor: 'cyan', deadline: 'Hasta el 15 dic',
+    id: 'analista', apply: 'https://example.com/arrayan/analista', posted: '2026-11-02', closes: '2026-12-15', title: 'Analista de inversión junior', company: 'arrayan', kind: 'Prácticas', kindColor: 'cyan', deadline: 'Hasta el 15 dic',
     place: 'Presencial · Madrid', duration: '6 meses', hours: '25 h/semana', pay: 'Remunerada', cover: 'pitch',
     desc: 'Análisis de startups en fase semilla: due diligence, modelos financieros y seguimiento de cartera. Perfil de Economía, ADE o Matemáticas.',
     contact: 'Diego', interested: ['hugo', 'ines', 'jorge', 'diego', 'ivan', 'marta', 'pablo', 'lucia', 'elena'],
   },
   {
-    id: 'invest', posted: '2026-11-16', closes: '2026-11-30', title: 'Voluntariado Start to Invest', company: 'start', kind: 'Voluntariado', kindColor: 'yellow', deadline: '30 nov',
+    id: 'invest', apply: 'https://example.com/startuc3m/voluntariado', posted: '2026-11-16', closes: '2026-11-30', title: 'Voluntariado Start to Invest', company: 'start', kind: 'Voluntariado', kindColor: 'yellow', deadline: '30 nov',
     place: 'Campus de Getafe', duration: '1 día', hours: '6 h', pay: 'Sello INVEST', cover: 'sala',
     desc: 'Recepción, acreditaciones y apoyo en las mesas del Start to Invest. Comida incluida y sello del evento.',
     contact: 'Lidia', interested: ['gema', 'andres', 'elena', 'hugo', 'lucia', 'sara', 'paula'],
   },
   {
-    id: 'hardware', posted: '2026-10-28', closes: '2026-12-20', title: 'Prototipado de hardware', company: 'kilo', kind: 'Prácticas', kindColor: 'cyan', deadline: 'Hasta el 20 dic',
+    id: 'hardware', apply: 'https://example.com/kilo/prototipado', posted: '2026-10-28', closes: '2026-12-20', title: 'Prototipado de hardware', company: 'kilo', kind: 'Prácticas', kindColor: 'cyan', deadline: 'Hasta el 20 dic',
     place: 'Leganés', duration: '4 meses', hours: '20 h/semana', pay: 'Remunerada', cover: 'portatiles',
     desc: 'Electrónica, impresión 3D y pruebas de campo con un equipo de cinco personas.',
     contact: 'Mario', interested: ['mario', 'pablo'],
   },
   {
-    id: 'hack-ia', posted: '2026-11-19', closes: '2027-02-01', title: 'Hackathon de IA para el bien común', company: 'racks', kind: 'Hackathon', kindColor: 'lime', deadline: 'Hasta el 1 feb',
+    id: 'hack-ia', apply: 'https://example.com/racks/hackathon', posted: '2026-11-19', closes: '2027-02-01', title: 'Hackathon de IA para el bien común', company: 'racks', kind: 'Hackathon', kindColor: 'lime', deadline: 'Hasta el 1 feb',
     place: 'Campus de Leganés', duration: '2 días', hours: '13–14 feb', pay: 'Premios', cover: 'portatiles',
     desc: 'Equipos de 3 a 5 personas, retos de ONG reales y mentores de la industria. No hace falta saber programar: también se buscan perfiles de negocio y diseño.',
     contact: 'Pablo', interested: ['pablo', 'carla', 'lucia'],
   },
   {
-    id: 'beca-mvp', posted: '2026-10-20', closes: '2027-01-15', title: 'Ayuda para tu primer MVP', company: 'fundacion', kind: 'Beca', kindColor: 'yellow', deadline: 'Hasta el 15 ene',
+    id: 'beca-mvp', apply: 'https://example.com/fundacion/beca-mvp', posted: '2026-10-20', closes: '2027-01-15', title: 'Ayuda para tu primer MVP', company: 'fundacion', kind: 'Beca', kindColor: 'yellow', deadline: 'Hasta el 15 ene',
     place: 'Remoto', duration: '3 meses', hours: 'Libre', pay: '500 € + mentoría', cover: 'oficina',
     desc: 'Para socios con una idea en marcha: 500 € para construir la primera versión y tres sesiones con un mentor.',
     contact: 'Lidia', interested: ['jorge', 'ines'],
@@ -196,41 +197,42 @@ export const OFFERS = [
 ];
 export const OFFER_KINDS = ['Prácticas', 'Proyecto', 'Voluntariado', 'Hackathon', 'Beca'];
 
-// Eventos con fecha real (la demo vive en noviembre de 2026). `stamp` es el sello que se
-// da 24 h después del evento a quien Eventos, RRHH o la Junta confirmen como asistente (junto con
-// los puntos del evento). La app no apunta a nadie: solo informa y enlaza a las entradas (`ticketUrl`).
-// `going` son los apuntados (vienen de la plataforma de entradas).
+// Eventos con fecha real (la demo vive en noviembre de 2026). Los puntos y el sello (`stamp`) se
+// suman al momento cuando el socio escanea con su móvil el QR del evento, que la Junta enseña en la
+// puerta. La app no vende entradas: solo informa y enlaza a ellas (`ticketUrl`).
 export const TODAY = '2026-11-21';
-// «Ahora» en la demo: para saber si ya han pasado las 24 h de un evento.
+// «Ahora» en la demo: decide qué eventos tienen el check-in abierto.
 export const NOW = '2026-11-21T12:00:00';
+// El QR del evento se puede escanear desde 1 h antes de empezar hasta que acaba el día del evento.
+export const CHECKIN_BEFORE_H = 1;
 export const EVENTS = [
-  { id: 'canas-nov', points: 10, posted: '2026-11-17', title: 'Cañas de noviembre', date: '2026-11-27', time: '19:30', where: 'La Oficina, Getafe', kind: 'Social', price: 'Gratis', stamp: 'canasNov', cover: 'equipo', going: ['jorge', 'pablo', 'lucia', 'diego'], goingCount: 35,
-    desc: 'Las cañas de cada mes: llega quien quiera, se presenta la gente nueva y se cuenta en qué anda cada uno. Ficha con tu QR en la puerta.' },
-  { id: 'invest', ticketUrl: 'https://www.eventbrite.es/e/start-to-invest-ejemplo', points: 20, posted: '2026-11-05', title: 'Start to Invest', date: '2026-11-30', time: '10:00', where: 'Campus de Getafe', kind: 'Formación', price: 'Gratis para socios', stamp: 'invest', cover: 'sala', going: ['lucia', 'pablo', 'sara', 'diego', 'hugo'], goingCount: 23,
+  { id: 'canas-nov', points: 10, posted: '2026-11-17', title: 'Cañas de noviembre', date: '2026-11-27', time: '19:30', where: 'La Oficina, Getafe', kind: 'Social', price: 'Gratis', stamp: 'canasNov', cover: 'equipo',
+    desc: 'Las cañas de cada mes: llega quien quiera, se presenta la gente nueva y se cuenta en qué anda cada uno. Escanea el QR del evento en la puerta para sumar los puntos.' },
+  { id: 'invest', ticketUrl: 'https://www.eventbrite.es/e/start-to-invest-ejemplo', points: 20, posted: '2026-11-05', title: 'Start to Invest', date: '2026-11-30', time: '10:00', where: 'Campus de Getafe', kind: 'Formación', price: 'Gratis para socios', stamp: 'invest', cover: 'sala',
     desc: 'Una mañana con fondos y business angels: cómo se decide una inversión, qué miran en un pitch y ronda de preguntas. Plazas limitadas.' },
-  { id: 'podcast-38', posted: '2026-11-19', title: 'Podcast en directo', date: '2026-12-03', time: '18:00', where: 'Campus Puerta de Toledo', kind: 'Podcast', price: 'Gratis', stamp: 'podcast', cover: 'pitch', going: ['gema', 'andres', 'jorge'], goingCount: 49,
+  { id: 'podcast-38', posted: '2026-11-19', title: 'Podcast en directo', date: '2026-12-03', time: '18:00', where: 'Campus Puerta de Toledo', kind: 'Podcast', price: 'Gratis', stamp: 'podcast', cover: 'pitch',
     desc: 'Grabamos un episodio con público. Al final hay turno de preguntas para la invitada.' },
-  { id: 'cena', ticketUrl: 'https://entradas.startuc3m.es/cena-navidad-ejemplo', posted: '2026-11-10', title: 'Cena de Navidad', date: '2026-12-18', time: '21:00', where: 'Madrid centro', kind: 'Social', price: '25 € socios', membersOnly: true, stamp: 'cena', cover: 'equipo', going: ['lidia', 'gema', 'jorge'], goingCount: 64,
+  { id: 'cena', ticketUrl: 'https://entradas.startuc3m.es/cena-navidad-ejemplo', posted: '2026-11-10', title: 'Cena de Navidad', date: '2026-12-18', time: '21:00', where: 'Madrid centro', kind: 'Social', price: '25 € socios', membersOnly: true, stamp: 'cena', cover: 'equipo',
     desc: 'Cerramos el cuatrimestre todos juntos. Solo socios; la entrada se paga al apuntarte.' },
-  { id: 'rural', ticketUrl: 'https://entradas.startuc3m.es/casa-rural-ejemplo', points: 30, posted: '2026-10-30', title: 'Casa rural', date: '2027-01-22', end: '2027-01-24', time: '17:00', where: 'Sierra de Gredos', kind: 'Viaje', price: '79 € socios', membersOnly: true, few: 'Quedan 18 plazas', stamp: 'rural27', cover: 'portatiles', going: ['hugo', 'gema', 'pablo'], goingCount: 22,
+  { id: 'rural', ticketUrl: 'https://entradas.startuc3m.es/casa-rural-ejemplo', points: 30, posted: '2026-10-30', title: 'Casa rural', date: '2027-01-22', end: '2027-01-24', time: '17:00', where: 'Sierra de Gredos', kind: 'Viaje', price: '79 € socios', membersOnly: true, few: 'Quedan 18 plazas', stamp: 'rural27', cover: 'portatiles',
     desc: 'Tres días fuera con la gente de Start: talleres por la mañana, monte por la tarde y cena todos juntos.' },
-  { id: 'notion', points: 10, posted: '2026-11-15', title: 'Start Skills: Notion para equipos', date: '2026-11-25', time: '18:00', where: 'Campus de Getafe', kind: 'Formación', price: 'Gratis', stamp: 'notion', cover: 'portatiles', going: ['carla', 'pablo', 'gema'], goingCount: 28,
+  { id: 'notion', points: 10, posted: '2026-11-15', title: 'Start Skills: Notion para equipos', date: '2026-11-21', time: '11:30', where: 'Campus de Getafe', kind: 'Formación', price: 'Gratis', stamp: 'notion', cover: 'portatiles',
     desc: 'Dos horas para montar el Notion de tu equipo: tareas, documentos y bases de datos que se usan de verdad.' },
-  { id: 'cafe', points: 10, posted: '2026-11-12', title: 'Café con founders', date: '2026-12-01', time: '10:00', where: 'Cafetería de Leganés', kind: 'Networking', price: 'Gratis', stamp: 'cafe', cover: 'oficina', going: ['jorge', 'ines'], goingCount: 14,
+  { id: 'cafe', points: 10, posted: '2026-11-12', title: 'Café con founders', date: '2026-12-01', time: '10:00', where: 'Cafetería de Leganés', kind: 'Networking', price: 'Gratis', stamp: 'cafe', cover: 'oficina',
     desc: 'Desayuno informal con tres founders que salieron de la UC3M. Pregunta lo que quieras.' },
-  { id: 'pitch-dic', ticketUrl: 'https://www.eventbrite.es/e/noche-de-pitch-ejemplo', points: 20, posted: '2026-11-20', title: 'Noche de pitch', date: '2026-12-10', time: '19:00', where: 'Campus Puerta de Toledo', kind: 'Pitch', price: 'Gratis', stamp: 'pitchDic', cover: 'pitch', going: ['diego', 'lucia', 'hugo'], goingCount: 41,
+  { id: 'pitch-dic', ticketUrl: 'https://www.eventbrite.es/e/noche-de-pitch-ejemplo', points: 20, posted: '2026-11-20', title: 'Noche de pitch', date: '2026-12-10', time: '19:00', where: 'Campus Puerta de Toledo', kind: 'Pitch', price: 'Gratis', stamp: 'pitchDic', cover: 'pitch',
     desc: 'Cinco proyectos de socios presentan en tres minutos y el público vota. Al final, cervezas.' },
-  { id: 'after', posted: '2026-11-11', title: 'Afterwork de diciembre', date: '2026-12-12', time: '20:00', where: 'Madrid centro', kind: 'Social', price: 'Gratis', stamp: 'after', cover: 'equipo', going: ['gema', 'andres'], goingCount: 33,
+  { id: 'after', posted: '2026-11-11', title: 'Afterwork de diciembre', date: '2026-12-12', time: '20:00', where: 'Madrid centro', kind: 'Social', price: 'Gratis', stamp: 'after', cover: 'equipo',
     desc: 'Para cerrar la semana con la gente de Start antes de los exámenes.' },
-  { id: 'taller-ventas', points: 10, posted: '2026-11-12', title: 'Taller de ventas para founders', date: '2026-11-20', time: '18:00', where: 'Campus de Getafe', kind: 'Formación', price: 'Gratis', stamp: 'ventas', cover: 'sala', going: ['lucia', 'diego', 'sara', 'nora', 'ivan', 'alvaro'], goingCount: 31, past: true,
+  { id: 'taller-ventas', points: 10, posted: '2026-11-12', title: 'Taller de ventas para founders', date: '2026-11-20', time: '18:00', where: 'Campus de Getafe', kind: 'Formación', price: 'Gratis', stamp: 'ventas', cover: 'sala', past: true,
     desc: 'Cómo vender tu idea en cinco minutos: estructura, objeciones y práctica por parejas.' },
-  { id: 'feria', posted: '2026-10-15', title: 'Feria de empleo UC3M', date: '2026-11-06', time: '10:00', where: 'Campus de Leganés', kind: 'Empleo', price: 'Gratis', stamp: 'feria', cover: 'oficina', going: ['marta', 'lucia'], goingCount: 52, past: true,
+  { id: 'feria', posted: '2026-10-15', title: 'Feria de empleo UC3M', date: '2026-11-06', time: '10:00', where: 'Campus de Leganés', kind: 'Empleo', price: 'Gratis', stamp: 'feria', cover: 'oficina', past: true,
     desc: 'Stand de Start en la feria de empleo de la universidad.' },
-  { id: 'camp', photosUrl: 'https://drive.google.com/drive/folders/start-camp-2026-ejemplo', points: 30, posted: '2026-10-01', title: 'Start Camp', date: '2026-11-13', end: '2026-11-15', time: '09:00', where: 'Campus de Leganés', kind: 'Hackathon', price: 'Gratis', stamp: 'camp', cover: 'pitch', going: ['lucia', 'hugo', 'carla'], goingCount: 60, past: true,
+  { id: 'camp', photosUrl: 'https://drive.google.com/drive/folders/start-camp-2026-ejemplo', points: 30, posted: '2026-10-01', title: 'Start Camp', date: '2026-11-13', end: '2026-11-15', time: '09:00', where: 'Campus de Leganés', kind: 'Hackathon', price: 'Gratis', stamp: 'camp', cover: 'pitch', past: true,
     desc: 'Tres días para pasar de una idea a una demo. 14 proyectos presentados.' },
-  { id: 'canas-oct', posted: '2026-09-25', title: 'Cañas de bienvenida', date: '2026-10-08', time: '19:30', where: 'La Oficina, Getafe', kind: 'Social', price: 'Gratis', stamp: 'canas', cover: 'equipo', going: ['diego', 'gema'], goingCount: 71, past: true,
+  { id: 'canas-oct', posted: '2026-09-25', title: 'Cañas de bienvenida', date: '2026-10-08', time: '19:30', where: 'La Oficina, Getafe', kind: 'Social', price: 'Gratis', stamp: 'canas', cover: 'equipo', past: true,
     desc: 'Las primeras cañas del curso.' },
-  { id: 'build', points: 20, posted: '2026-09-10', title: 'Buildathon', date: '2026-09-26', time: '10:00', where: 'Campus de Leganés', kind: 'Hackathon', price: 'Gratis', stamp: 'build', cover: 'sala', going: ['pablo', 'carla', 'jorge'], goingCount: 40, past: true,
+  { id: 'build', points: 20, posted: '2026-09-10', title: 'Buildathon', date: '2026-09-26', time: '10:00', where: 'Campus de Leganés', kind: 'Hackathon', price: 'Gratis', stamp: 'build', cover: 'sala', past: true,
     desc: 'Un día construyendo con IA.' },
 ];
 
@@ -262,47 +264,44 @@ export const LOOKING = {
   pablo: 'Ofrece: bots y backend', jorge: 'Busca: cofundador/a de negocio',
 };
 
-// Mismas reglas que src/panel/model.js de la PR #87. Si cambian allí, se cambian aquí.
-// Junta y responsables tienen los mismos permisos; starters y socios, también entre ellos.
-export const isLead = (m) => ['junta', 'responsable'].includes(m?.position);
-export const canManage = (m) => isLead(m) || (m?.department === 'IT' && m?.manage_users === true);
-export const canPublish = (m) => isLead(m);
-// Cuántos puntos da asistir a un evento (0 = solo el sello): la Junta y los responsables lo deciden.
-export const canSetEventPoints = (m) => isLead(m);
+// Permisos: solo dos niveles. La Junta (y los responsables, que cuentan como Junta) publica
+// oportunidades, decide los puntos de cada evento, enseña su QR y edita su ficha.
+export const isJunta = (m) => m?.role === 'junta';
+export const canManage = isJunta;
+export const canPublish = isJunta;
+export const canSetEventPoints = isJunta;
+export const canShowEventQr = isJunta;
 export const EVENT_POINT_OPTIONS = [0, 5, 10, 20, 30];
-// Ven a los apuntados y marcan «Asistió»: los departamentos de Eventos y RRHH, y la Junta.
-export const ATTENDANCE_DEPTS = ['Eventos', 'RRHH'];
-export const canManageAttendance = (m) => ATTENDANCE_DEPTS.includes(m?.department) || isLead(m);
-// Penalización: si estás apuntado, no cancelas con al menos 24 h de antelación y no vas, pierdes
-// estos puntos (se aplica cuando se reparten los del evento, y solo si ese evento tiene lista pasada).
-export const NO_SHOW_PENALTY = 10;
-export const CANCEL_NOTICE_H = 24;
-// Cancelaciones que llegan de la plataforma de entradas: horas de antelación con las que canceló cada persona.
-export const CANCELLATIONS = { 'taller-ventas': { nora: 30, ivan: 5 } };
-// Asistencia ya confirmada en la demo (eventos cuyos puntos ya se dieron).
-export const ATTENDANCE_SEED = { camp: ['lucia', 'hugo', 'carla', 'alvaro'] };
-export const positionLabel = (x) => (x.kind !== 'starter' ? 'Socio'
-  : x.position === 'junta' ? 'Junta'
-    : x.position === 'responsable' ? `Responsable de ${x.department}`
-      : `Starter · ${x.department}`);
-// Los permisos de editar la web (startskills, eventos, blog: panel_permissions en #87) son del
-// gestor de contenidos de la web, no de la app: la demo no los enseña.
+// Quién ya escaneó el QR de cada evento en la demo.
+export const CHECKINS_SEED = { camp: ['lucia', 'hugo', 'carla', 'alvaro'] };
+export const titleLabel = (x) => (x.title === 'junta' ? 'Junta'
+  : x.title === 'responsable' ? `Responsable${x.department ? ` de ${x.department}` : ''}`
+    : x.title === 'starter' ? `Starter${x.department ? ` · ${x.department}` : ''}`
+      : 'Socio');
 
 // «Ver como» del botón DEMO: la misma persona con otro cargo, para enseñar qué cambia.
 export const VIEW_AS = {
-  it: { label: 'IT autorizado', patch: {} },
-  socio: { label: 'Socio', patch: { role: 'socio', kind: 'socio', dept: null, department: null, position: 'miembro', manage_users: false, permissions: [] } },
-  starter: { label: 'Starter', patch: { manage_users: false, permissions: [] } },
-  responsable: { label: 'Responsable RRHH', patch: { dept: 'RRHH', department: 'RRHH', position: 'responsable', manage_users: false, permissions: ['startskills'] } },
-  eventos: { label: 'Eventos', patch: { dept: 'Eventos', department: 'Eventos', position: 'miembro', manage_users: false, permissions: [] } },
-  junta: { label: 'Junta', patch: { dept: 'Junta', department: 'Junta', position: 'junta', manage_users: false, permissions: ['startskills', 'eventos', 'blog'] } },
+  socio: { label: 'Socio', patch: { title: 'socio', role: 'socio', department: null } },
+  starter: { label: 'Starter', patch: { title: 'starter', role: 'socio', department: 'IT' } },
+  responsable: { label: 'Responsable', patch: { title: 'responsable', role: 'junta', department: 'Eventos' } },
+  junta: { label: 'Junta', patch: { title: 'junta', role: 'junta', department: 'Junta' } },
 };
 
-// Puntos del mes: los de cada evento al que asistes (si vale algo; lo decide la Junta, y llegan
-// 24 h después).
+// Puntos del mes: los de cada evento cuyo QR escaneas (si vale algo; lo decide la Junta).
 export const POINTS_BASE = { hugo: 85, lucia: 70, lidia: 55, gema: 60, alvaro: 50, carla: 45, andres: 40, marta: 30, jorge: 20 };
 export const STARTER_OF_MONTH = { month: 'octubre', person: 'hugo', points: 120 };
 
-// Correos autorizados (en el backend real: panel_members, los que IT o la Junta han invitado).
+// Correos con el Neon Pass pagado (en el backend real: memberships pagadas y sin caducar).
 export const AUTHORIZED = ['nora.prieto@alumnos.uc3m.es', 'ivan.soler@alumnos.uc3m.es', 'alvaro.carpintero@alumnos.uc3m.es', 'elena.vidal@alumnos.uc3m.es'];
 export const DEMO_CODE = '482913';
+// Demo: contraseña de las cuentas que ya existen (en el real la guarda Supabase Auth).
+export const DEMO_PASSWORD = 'start2026';
+// Socios de antes (el CSV de Notion, tabla legacy_members): correo, etiqueta y número de socio.
+// Datos inventados para la demo; el CSV real nunca entra en el repositorio.
+export const LEGACY_MEMBERS = [
+  { email: 'lucia.martin@alumnos.uc3m.es', title: 'socio', number: 17 },
+  { email: 'pablo.ruiz@alumnos.uc3m.es', title: 'starter', number: 23 },
+  { email: 'marta.gil@gmail.com', title: 'socio', number: 50 },
+];
+// Siguiente número de la serie única: después del más alto del CSV (spec 001, «una sola numeración»).
+export const NEXT_MEMBER_NUMBER = 51;

@@ -3,18 +3,18 @@
 // que exista el backend se cambia este archivo y las pantallas no se tocan.
 // El estado de la demo vive en localStorage para que «Me interesa», los sellos o
 // el perfil sobrevivan a una recarga; «Reiniciar demo» lo borra.
-import { AUTHORIZED, DEMO_CODE, POINTS_BASE, STARTER_OF_MONTH, VIEW_AS, canSetEventPoints, canManageAttendance, ATTENDANCE_SEED, NOW, NO_SHOW_PENALTY, CANCEL_NOTICE_H, CANCELLATIONS, canManage, canPublish, positionLabel, LOOKING, STARTUPS, TODAY, CVS, EVENTS, FEED, ME, OFFERS, PEOPLE, STAMPS, COMPANIES, TYPE_COUNTS, FAMILIES, TYPE_NAMES, familyOf, levelFor } from './data.js';
+import { AUTHORIZED, DEMO_CODE, DEMO_PASSWORD, LEGACY_MEMBERS, NEXT_MEMBER_NUMBER, POINTS_BASE, STARTER_OF_MONTH, VIEW_AS, canSetEventPoints, canShowEventQr, CHECKINS_SEED, CHECKIN_BEFORE_H, NOW, canManage, canPublish, titleLabel, LOOKING, STARTUPS, TODAY, CVS, EVENTS, FEED, ME, OFFERS, PEOPLE, STAMPS, COMPANIES, TYPE_COUNTS, FAMILIES, TYPE_NAMES, familyOf, levelFor } from './data.js';
 
 const KEY = 'start-panel-demo';
 
-export const DEMO_DEFAULTS = { latency: 'normal', empty: false, error: false, extreme: false, viewAs: 'it', later: false };
+export const DEMO_DEFAULTS = { latency: 'normal', empty: false, error: false, extreme: false, viewAs: 'starter' };
 
 // «Datos extremos»: para ver dónde se rompe la interfaz con contenido real feo.
 const extremePerson = (x) => ({
   ...x,
   name: x.id === 'lucia' ? 'María de los Ángeles Fernández-Villaverde Rodríguez' : `${x.name} de la Concepción`,
   career: 'Doble Grado en Ingeniería Informática y Administración de Empresas',
-  dept: x.dept ? `${x.dept} y Comunicación Corporativa` : x.dept,
+  department: x.department ? `${x.department} y Comunicación Corporativa` : x.department,
   bio: 'Me interesan el growth, las marcas que empiezan, la inversión de impacto y conocer a gente con ganas de montar cosas de verdad.',
 });
 
@@ -29,10 +29,12 @@ function fresh() {
     eventLinks: {}, // enlace de entradas cambiado por la Junta: { [id]: url | null }
     eventPhotos: {}, // miniatura (una sola) del evento cambiada por la Junta: { [id]: clave de foto o URL }
     eventAlbums: {}, // enlace a la carpeta de fotos (después del evento): { [id]: url | null }
-    attendance: { ...ATTENDANCE_SEED }, // { [evento]: [personas] } asistencia confirmada por Eventos, RRHH o la Junta
+    checkins: { ...CHECKINS_SEED }, // { [evento]: [personas] } quién escaneó el QR de cada evento
     applications: [],
     changes: {},
-    prefs: { privacy: { gente: true, email: true, cv: true } },
+    prefs: { privacy: { gente: true } },
+    pending: null, // quien está dándose de alta: { email, title, number }
+    claimed: [], // correos del CSV ya activados
     settings: { ...DEMO_DEFAULTS },
   };
 }
@@ -49,9 +51,16 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
     try {
       const raw = storage?.getItem(KEY);
       // Los campos nuevos del perfil (p. ej. la universidad) se rellenan aunque la demo guardada sea anterior.
-      if (raw) { const saved = JSON.parse(raw); const base = fresh(); return { ...base, ...saved, me: { ...base.me, ...saved.me } }; }
+      if (raw) { const saved = JSON.parse(raw); const base = fresh(); const settings = { ...base.settings, ...saved.settings }; if (!VIEW_AS[settings.viewAs]) settings.viewAs = base.settings.viewAs; return { ...base, ...saved, checkins: saved.checkins ?? base.checkins, settings, me: { ...base.me, ...saved.me, title: base.me.title, role: base.me.role, department: base.me.department } }; }
     } catch {}
     return fresh();
+  }
+  // ¿Tiene derecho a activar? Socio de antes sin activar, o pago confirmado en Neon.
+  function eligible(e) {
+    const legacy = LEGACY_MEMBERS.find((x) => x.email === e);
+    if (legacy) return state.claimed.includes(e) ? null : { email: e, title: legacy.title, number: legacy.number };
+    if (AUTHORIZED.includes(e)) return { email: e, title: e.startsWith('nora.') ? 'starter' : 'socio', number: NEXT_MEMBER_NUMBER };
+    return null;
   }
   function save() {
     try { storage?.setItem(KEY, JSON.stringify(state)); } catch {}
@@ -59,7 +68,9 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
 
   // Tú, con el cargo que se esté probando en «Ver como» (botón DEMO).
   const meNow = () => {
-    const me = { ...state.me, ...(VIEW_AS[state.settings.viewAs]?.patch ?? {}) };
+    const patch = VIEW_AS[state.settings.viewAs]?.patch ?? {};
+    // Quien acaba de darse de alta conserva su departamento mientras «Ver como» coincida con su etiqueta.
+    const me = { ...state.me, ...patch, ...(state.me.fresh && patch.title === state.me.title ? { department: state.me.department } : {}) };
     const extra = awardedFor(me.id).map((e) => e.stamp).filter((st) => !me.stamps.includes(st));
     return extra.length ? { ...me, stamps: [...me.stamps, ...extra] } : me;
   };
@@ -70,7 +81,7 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
   };
   const people = () => PEOPLE.map((x) => person(x.id));
   const pointsOf = (id) => Math.max(0, (POINTS_BASE[id] ?? 0) + state.points.filter((x) => x.person === id).reduce((n, x) => n + x.points, 0)
-    + awardedFor(id).reduce((n, e) => n + eventPointsOf(e), 0) - penalizedFor(id).length * NO_SHOW_PENALTY);
+    + awardedFor(id).reduce((n, e) => n + eventPointsOf(e), 0));
   const allOffers = () => [...state.offers, ...OFFERS];
   // «Lo nuevo en Start»: solo lo publicado la última semana en Oportunidades y Eventos.
   const DAY = 86400000;
@@ -95,31 +106,30 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
       isInterested: mine,
       daysLeft: o.closes ? Math.round((new Date(`${o.closes}T12:00:00`) - new Date(`${TODAY}T12:00:00`)) / 864e5) : null,
       isMine: Boolean(o.mine || o.createdByMe),
+      applyUrl: o.apply ?? null,
+      applyLabel: String(o.apply ?? '').startsWith('mailto:') ? 'Escribir para aplicar' : 'Aplicar en su web',
     };
   };
   const decoratePerson = (x0) => {
     const x = state.settings.extreme ? extremePerson(x0) : x0;
-    return { ...x, points: pointsOf(x.id), family: familyOf(x.type), typeName: TYPE_NAMES[x.type], level: levelFor(x.stamps.length), stampList: x.stamps.map((s) => STAMPS[s]), positionLabel: positionLabel(x), canManage: canManage(x), canPublish: canPublish(x) };
+    return { ...x, points: pointsOf(x.id), family: familyOf(x.type), typeName: TYPE_NAMES[x.type], level: levelFor(x.stamps.length), stampList: x.stamps.map((s) => STAMPS[s]), titleLabel: titleLabel(x), positionLabel: titleLabel(x), canManage: canManage(x), canPublish: canPublish(x),
+      // El CV, como lo da la vista profiles: si lo subió, lo ven los socios. El correo y el teléfono nunca (decisión 0010).
+      ...(x.id === state.me.id ? {} : { cv: CVS[x.id] ? { name: `CV-${x.name.replace(/ /g, '-')}.pdf`, meta: CVS[x.id] } : null }) };
   };
 
   const eventPointsOf = (e) => state.eventPoints[e.id] ?? e.points ?? 0;
-  // Asistencia: Eventos confirma quién vino; 24 h después del evento llegan sus puntos y su sello.
+  // Check-in por QR: el socio escanea el QR del evento y los puntos y el sello se suman al momento.
   const startOf = (e) => new Date(`${e.date}T${e.time}:00`);
-  const awardAt = (e) => new Date(new Date(`${e.end ?? e.date}T${e.time}:00`).getTime() + 864e5);
-  // «Ahora» de la demo; con «+24 h» en el panel DEMO se adelanta un día para ver cómo llegan los puntos.
-  const nowDate = () => new Date(new Date(NOW).getTime() + (state.settings.later ? 864e5 : 0));
-  const pointsGiven = (e) => awardAt(e) <= nowDate();
-  const attendeesOf = (id) => state.attendance[id] ?? [];
-  const dateLabel = (d) => `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  // Cancelación: 'a-tiempo' (24 h o más antes: deja de estar apuntado), 'tarde' (cuenta como no ir) o null.
-  const cancelOf = (id, pid) => { const h = CANCELLATIONS[id]?.[pid]; return h == null ? null : h >= CANCEL_NOTICE_H ? 'a-tiempo' : 'tarde'; };
-  const signedUp = (e) => (e.going ?? []).filter((pid) => cancelOf(e.id, pid) !== 'a-tiempo');
-  // No vino sin cancelar a tiempo → pierde NO_SHOW_PENALTY. Solo si alguien pasó lista en ese evento,
-  // para no penalizar a todos cuando nadie marcó la asistencia.
-  const noShow = (e, pid) => attendeesOf(e.id).length > 0 && signedUp(e).includes(pid) && !attendeesOf(e.id).includes(pid);
-  const penalizedFor = (pid) => EVENTS.filter((e) => pointsGiven(e) && noShow(e, pid));
-  // Eventos cuyos puntos y sello ya se dieron a una persona (asistencia confirmada y pasadas las 24 h).
-  const awardedFor = (pid) => EVENTS.filter((e) => pointsGiven(e) && attendeesOf(e.id).includes(pid));
+  const nowDate = () => new Date(NOW);
+  const checkinOpen = (e) => {
+    const now = nowDate();
+    const opens = new Date(startOf(e).getTime() - CHECKIN_BEFORE_H * 36e5);
+    const closes = new Date(`${e.end ?? e.date}T23:59:59`);
+    return opens <= now && now <= closes;
+  };
+  const checkinsOf = (id) => state.checkins[id] ?? [];
+  // Eventos cuyo QR ya escaneó una persona: sus puntos y su sello ya están dados.
+  const awardedFor = (pid) => EVENTS.filter((e) => checkinsOf(e.id).includes(pid));
   const decorateEvent = (e) => {
     const d = new Date(`${e.date}T12:00:00`);
     const days = Math.round((d - new Date(`${TODAY}T12:00:00`)) / 864e5);
@@ -129,12 +139,11 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
       ticketUrl: e.id in state.eventLinks ? state.eventLinks[e.id] : (e.ticketUrl ?? null), // dónde se compran o reservan las entradas (fuera de la app)
       cover: state.eventPhotos[e.id] ?? e.cover, // una sola foto: clave de `photos` o una URL
       photosUrl: e.id in state.eventAlbums ? state.eventAlbums[e.id] : (e.photosUrl ?? null), // carpeta de fotos, después del evento
-      canSeeAttendees: canManageAttendance(meNow()), signupCount: signedUp(e).length, penalty: NO_SHOW_PENALTY, penalized: pointsGiven(e) && noShow(e, state.me.id),
-      started: startOf(e) <= nowDate(), pointsGiven: pointsGiven(e), pointsAt: dateLabel(awardAt(e)),
-      attended: attendeesOf(e.id).includes(state.me.id),
+      canShowQr: canShowEventQr(meNow()), checkinOpen: checkinOpen(e), checkinCount: checkinsOf(e.id).length,
+      checkedIn: checkinsOf(e.id).includes(state.me.id),
       day: String(d.getDate()), month: MONTHS[d.getMonth()].slice(0, 3).toUpperCase(),
       when: `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} · ${e.time}`,
-      inDays: days, relative: e.past ? 'Ya pasó' : days === 0 ? 'Hoy' : days === 1 ? 'Mañana' : `En ${days} días`,
+      inDays: days, relative: e.past ? 'Ya pasó' : checkinOpen(e) && days === 0 ? 'Hoy · check-in abierto' : days === 0 ? 'Hoy' : days === 1 ? 'Mañana' : `En ${days} días`,
       hasStamp: meNow().stamps.includes(e.stamp), stamp: STAMPS[e.stamp],
     };
   };
@@ -161,17 +170,17 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
     people: ({ q = '', filter = 'todos', type = null } = {}) => {
       if (state.settings.empty) return { people: [], total: 0 };
       const needle = normalize(q);
-      const list = people().filter((x) => x.active !== false && (filter === 'todos' || x.role === filter.replace(/s$/, ''))
+      const list = people().filter((x) => x.active !== false && (filter === 'todos' || (filter === 'socios' ? x.title === 'socio' : x.title !== 'socio'))
         && (!type || x.type === type)
         && (!needle || normalize(`${x.name} ${x.career}`).includes(needle))).map(decoratePerson);
-      const leaders = filter === 'todos' && !needle && !type ? people().filter((x) => x.position !== 'miembro').sort((a, b) => (a.position === 'junta' ? -1 : b.position === 'junta' ? 1 : 0)).map(decoratePerson) : [];
+      const leaders = filter === 'todos' && !needle && !type ? people().filter((x) => x.role === 'junta').sort((a, b) => (a.title === 'junta' ? -1 : b.title === 'junta' ? 1 : 0)).map(decoratePerson) : [];
       return { people: list, total: list.length, leaders };
     },
 
     person: ({ id }) => {
       const x = person(id);
       if (!x) throw new Error('Esa persona ya no está en Start.');
-      const team = x.dept ? PEOPLE.filter((y) => y.dept === x.dept && y.id !== x.id).map(decoratePerson) : [];
+      const team = x.department ? PEOPLE.filter((y) => y.department === x.department && y.id !== x.id).map(decoratePerson) : [];
       const sameType = PEOPLE.filter((y) => y.type === x.type && y.id !== x.id).map(decoratePerson);
       return { person: decoratePerson(x), team, sameType };
     },
@@ -207,22 +216,6 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
       return { offer: actions.offer({ id }).offer, firstTime };
     },
 
-    // Solo para quien publicó la oferta: interesados con su CV (privado) y en qué punto está cada uno.
-    'offer.interested': ({ id }) => {
-      const o = allOffers().find((x) => x.id === id);
-      if (!o) throw new Error('Esta oferta ya no está publicada.');
-      const people = o.interested.map(person).filter(Boolean).map((x) => ({
-        ...decoratePerson(x),
-        cv: x.id === state.me.id ? state.me.cv : CVS[x.id] ? { name: `CV-${x.name.replace(/ /g, '-')}.pdf`, meta: CVS[x.id] } : null,
-        status: state.status[`${id}:${x.id}`] ?? 'nuevo',
-      }));
-      return { offer: decorateOffer(o), people };
-    },
-    'applicant.status': ({ offer, person: pid, status }) => {
-      state.status = { ...state.status, [`${offer}:${pid}`]: status };
-      save();
-      return { status };
-    },
     'cv.upload': ({ name = 'Mi-CV.pdf', size = '160 KB' } = {}) => {
       state.me = { ...state.me, cv: { name, size, updated: 'hoy' } };
       save();
@@ -233,7 +226,9 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
     'offer.create': (input) => {
       const title = String(input.title ?? '').trim();
       if (!title) throw new Error('Ponle un título a la oferta.');
-      const o = { id: `o${Date.now()}`, posted: TODAY, title, company: 'start', kind: input.kind || 'Proyecto', kindColor: 'lavender', deadline: input.deadline || 'Sin fecha', place: input.place || 'Por definir', duration: '—', hours: '—', pay: '—', cover: 'equipo', desc: input.desc || '', contact: state.me.name.split(' ')[0], interested: [], createdByMe: true };
+      const apply = String(input.apply ?? '').trim();
+      if (!/^(https:\/\/|mailto:)\S+$/.test(apply)) throw new Error('Pon el enlace donde se aplica: una web que empiece por https:// o un correo con mailto:.');
+      const o = { id: `o${Date.now()}`, apply, posted: TODAY, title, company: 'start', kind: input.kind || 'Proyecto', kindColor: 'lavender', deadline: input.deadline || 'Sin fecha', place: input.place || 'Por definir', duration: '—', hours: '—', pay: '—', cover: 'equipo', desc: input.desc || '', contact: state.me.name.split(' ')[0], interested: [], createdByMe: true };
       state.offers = [o, ...state.offers];
       save();
       return { offer: decorateOffer(o) };
@@ -258,21 +253,72 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
         starterOfMonth: { ...STARTER_OF_MONTH, person: decoratePerson(person(STARTER_OF_MONTH.person)) },
       };
     },
-    // Acceso solo para correos autorizados: pides un código y te llega al correo (6 cifras).
-    'auth.request': ({ email = '' } = {}) => {
-      const e = String(email).trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error('Escribe tu correo completo.');
-      if (!AUTHORIZED.includes(e)) throw new Error('Este correo no tiene invitación. Entra con el correo con el que te invitaron.');
-      return { sent: true, email: e, demoCode: DEMO_CODE };
+    // Acceso y alta (docs/specs/001-acceso-y-pago). En el real: Supabase Auth + /api/panel/*.
+    'auth.login': ({ email = '', password = '' } = {}) => {
+      const e = cleanEmail(email);
+      if (!AUTHORIZED.includes(e) || password !== DEMO_PASSWORD) throw new Error('Correo o contraseña incorrectos.');
+      return { ok: true };
     },
-    'auth.verify': ({ email = '', code = '' } = {}) => {
-      if (!AUTHORIZED.includes(String(email).trim().toLowerCase())) throw new Error('Este correo no tiene invitación.');
+    'auth.google': () => ({ ok: true }),
+    // Activar: si el correo tiene derecho, manda el código; si no, no manda nada (y no dice por qué).
+    'access.activate': ({ email = '' } = {}) => {
+      const e = cleanEmail(email);
+      if (!EMAIL_RE.test(e)) throw new Error('Escribe tu correo completo.');
+      if (!eligible(e)) return { sent: false };
+      return { sent: true, email: e, masked: maskEmail(e), demoCode: DEMO_CODE };
+    },
+    'access.verify': ({ email = '', code = '' } = {}) => {
+      const e = cleanEmail(email);
+      const who = eligible(e);
+      if (!who) throw new Error('Este correo no tiene una cuenta por activar.');
       if (String(code).trim() !== DEMO_CODE) throw new Error('Código incorrecto. Revisa el correo o pide otro.');
+      state.pending = who; save();
+      return { ok: true, pending: who };
+    },
+    'access.password': ({ password = '' } = {}) => {
+      checkPassword(password);
+      if (!state.pending) throw new Error('Vuelve a pedir el código para seguir.');
       return { ok: true };
     },
-    'auth.google': ({ email = '' } = {}) => {
-      if (!AUTHORIZED.includes(String(email).toLowerCase())) throw new Error('Esa cuenta de Google no está autorizada. Entra con el correo con el que te invitaron.');
-      return { ok: true };
+    // Tras pagar en Stripe: el webhook de Neon tarda unos segundos en confirmar.
+    'checkout.status': () => {
+      const last = state.applications.at(-1);
+      return last?.status === 'pagada' ? { paid: true, email: last.email, plan: last.plan } : { paid: false };
+    },
+    'account.create': ({ email = '', password = '', google = false } = {}) => {
+      const e = cleanEmail(email);
+      if (!EMAIL_RE.test(e)) throw new Error('Escribe tu correo completo.');
+      if (!google) checkPassword(password);
+      const last = state.applications.at(-1);
+      if (last?.status !== 'pagada') throw new Error('Aún no nos ha llegado tu pago. Espera unos segundos.');
+      state.pending = { email: e, title: last.plan === 'premium' ? 'starter' : 'socio', number: NEXT_MEMBER_NUMBER }; save();
+      return { ok: true, pending: state.pending };
+    },
+    'alta.prefill': () => ({ prefill: state.pending ?? { email: state.me.links?.email ?? '', title: meNow().title, number: state.me.number } }),
+    // «Terminar»: aquí se crea la cuenta (en el real, users + memberships en una transacción).
+    'alta.finish': (f = {}) => {
+      const p = state.pending ?? actions['alta.prefill']().prefill;
+      const firstName = String(f.firstName ?? '').trim(), lastName = String(f.lastName ?? '').trim();
+      if (!firstName || !lastName) throw new Error('Nombre y apellidos: revisa estos campos.');
+      const phone = normalizePhone(f.phone);
+      if (!phone) throw new Error('Teléfono: escríbelo con el prefijo, por ejemplo +34 612 345 678.');
+      if (!f.university || !String(f.career ?? '').trim() || !f.course) throw new Error('Estudios: falta universidad, carrera o curso.');
+      if (!f.privacy) throw new Error('Para terminar, acepta la política de privacidad.');
+      if (p.title === 'starter' && !f.department) throw new Error('Elige tu departamento.');
+      const name = `${firstName} ${lastName}`;
+      // Cuenta nueva: empieza sin puntos ni sellos (en la demo, con otra id que la de Álvaro).
+      state.me = {
+        ...state.me, id: 'nuevo', fresh: true, stamps: [], name, initials: (firstName[0] + lastName[0]).toUpperCase(), phone, university: f.university, career: f.career.trim(), course: f.course,
+        title: p.title, department: p.title === 'starter' ? f.department : null, number: p.number, type: f.type || null, bio: f.bio ?? '', photo: Boolean(f.photo),
+        interests: f.interests ?? [], looking: f.looking ?? null, cv: f.cv ?? null, public_consent: f.gente !== false, news: Boolean(f.news),
+        links: { ...state.me.links, email: p.email, linkedin: f.linkedin ?? '', instagram: String(f.instagram ?? '').replace(/^@/, ''), web: f.web ?? '', other: f.other ?? '' },
+        onboarded: true,
+      };
+      if (LEGACY_MEMBERS.some((x) => x.email === p.email)) state.claimed = [...new Set([...state.claimed, p.email])];
+      state.pending = null;
+      state.settings = { ...state.settings, viewAs: p.title };
+      save();
+      return { me: { ...state.me } };
     },
 
     // Gestión › resumen: las cifras que le importan a tu cargo.
@@ -280,8 +326,8 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
       const me = meNow();
       const mine = allOffers().map(decorateOffer).filter((o) => o.isMine);
       return {
-        offers: canPublish(me) ? { published: mine.length, interested: mine.reduce((n, o) => n + o.interestedCount, 0), fresh: 2 } : null,
-        attendance: canManageAttendance(me) ? { open: EVENTS.filter((e) => startOf(e) <= nowDate() && !pointsGiven(e)).length } : null,
+        offers: canPublish(me) ? { published: mine.length } : null,
+        checkin: canShowEventQr(me) ? { open: EVENTS.filter(checkinOpen).length } : null,
       };
     },
 
@@ -289,7 +335,7 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
     // Puntos del mes y Starter del mes (solo Starters; los socios no entran en el ranking).
     ranking: () => {
       const me = meNow();
-      const starters = [...people().filter((x) => x.kind === 'starter'), ...(me.kind === 'starter' ? [me] : [])]
+      const starters = [...people().filter((x) => x.title !== 'socio'), ...(me.title !== 'socio' ? [me] : [])]
         .map((x) => ({ ...decoratePerson(x), points: pointsOf(x.id) }))
         .sort((a, b) => b.points - a.points);
       const som = person(STARTER_OF_MONTH.person);
@@ -321,42 +367,28 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
       return { prefs: state.prefs };
     },
     // Hacerse socio desde la pantalla de acceso. En la demo el pago siempre sale bien.
-    // Pagar no da acceso: queda pendiente hasta que IT o la Junta autoricen e inviten (regla 4.6 de #87).
+    // Pagar el Neon Pass da acceso al momento: el webhook de Stripe crea la cuenta y la membresía.
     'member.join': ({ plan = 'curso', email = '' } = {}) => {
-      state.applications = [...state.applications, { plan, email, at: 'ahora', status: 'pendiente' }];
+      state.applications = [...state.applications, { plan, email, at: 'ahora', status: 'pagada' }];
       save();
-      return { status: 'pendiente' };
+      return { status: 'pagada' };
     },
 
 
-    // Apuntados de un evento (vienen de la plataforma de entradas) y quién asistió. Solo Eventos y Junta.
-    'event.attendees': ({ id }) => {
-      if (!canManageAttendance(meNow())) throw new Error('Solo la Junta, los responsables, Eventos y RRHH ven a los apuntados.');
+    // El socio escanea el QR del evento: suma los puntos y el sello al momento, una sola vez.
+    'event.checkin': ({ id }) => {
       const e = EVENTS.find((x) => x.id === id);
-      if (!e) throw new Error('Ese evento no existe.');
-      const confirmed = attendeesOf(id);
-      const given = pointsGiven(e);
-      return { people: (e.going ?? []).map(person).filter(Boolean).map((x) => {
-        const cancel = cancelOf(id, x.id);
-        return { ...decoratePerson(x), confirmed: confirmed.includes(x.id), cancel, penalized: given && noShow(e, x.id) };
-      }) };
-    },
-    // Marcar (o desmarcar) que alguien asistió. Se puede desde que empieza el evento hasta que se dan los puntos (24 h después).
-    'event.attendance': ({ id, person: pid, on }) => {
-      if (!canManageAttendance(meNow())) throw new Error('Solo la Junta, los responsables, Eventos y RRHH confirman la asistencia.');
-      const e = EVENTS.find((x) => x.id === id);
-      if (!e) throw new Error('Ese evento no existe.');
-      if (startOf(e) > nowDate()) throw new Error('Podrás confirmar la asistencia el día del evento.');
-      if (pointsGiven(e)) throw new Error('Ya se dieron los puntos: la asistencia está cerrada.');
-      if (!signedUp(e).includes(pid)) throw new Error('Esa persona no está apuntada (o canceló a tiempo).');
-      const cur = attendeesOf(id);
-      state.attendance = { ...state.attendance, [id]: on ? [...new Set([...cur, pid])] : cur.filter((x) => x !== pid) };
+      if (!e) throw new Error('Este QR no es de ningún evento de Start.');
+      if (!checkinOpen(e)) throw new Error('El check-in de este evento no está abierto.');
+      const me = state.me.id;
+      if (checkinsOf(id).includes(me)) return { isNew: false, event: decorateEvent(e) };
+      state.checkins = { ...state.checkins, [id]: [...checkinsOf(id), me] };
       save();
-      return { event: decorateEvent(e), ...actions['event.attendees']({ id }) };
+      return { isNew: true, points: eventPointsOf(e), stamp: STAMPS[e.stamp], total: pointsOf(me), level: levelFor(meNow().stamps.length), event: decorateEvent(e) };
     },
-    // La foto del evento (una sola, la de la miniatura y la ficha). Solo la Junta y los responsables.
+    // La foto del evento (una sola, la de la miniatura y la ficha). Solo la Junta.
     'event.photo': ({ id, cover }) => {
-      if (!canSetEventPoints(meNow())) throw new Error('Solo la Junta y los responsables cambian la miniatura del evento.');
+      if (!canSetEventPoints(meNow())) throw new Error('Solo la Junta cambian la miniatura del evento.');
       const e = EVENTS.find((x) => x.id === id);
       if (!e) throw new Error('Ese evento no existe.');
       if (!cover || typeof cover !== 'string') throw new Error('Elige una foto.');
@@ -366,7 +398,7 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
     },
     // Enlace a la carpeta de fotos (Drive, etc.), para después del evento. Junta y responsables; vacío lo quita.
     'event.album': ({ id, url = '' } = {}) => {
-      if (!canSetEventPoints(meNow())) throw new Error('Solo la Junta y los responsables ponen el enlace de las fotos.');
+      if (!canSetEventPoints(meNow())) throw new Error('Solo la Junta ponen el enlace de las fotos.');
       const e = EVENTS.find((x) => x.id === id);
       if (!e) throw new Error('Ese evento no existe.');
       const u = String(url ?? '').trim();
@@ -377,7 +409,7 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
     },
     // La Junta pone (o quita) el enlace de las entradas de un evento. La app no vende ni apunta: solo enlaza.
     'event.link': ({ id, url = '' } = {}) => {
-      if (!canSetEventPoints(meNow())) throw new Error('Solo la Junta y los responsables cambian el enlace de las entradas.');
+      if (!canSetEventPoints(meNow())) throw new Error('Solo la Junta cambian el enlace de las entradas.');
       const e = EVENTS.find((x) => x.id === id);
       if (!e) throw new Error('Ese evento no existe.');
       const u = String(url ?? '').trim();
@@ -388,7 +420,7 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
     },
     // La Junta decide cuántos puntos da asistir a un evento (0 = solo el sello).
     'event.points': ({ id, points }) => {
-      if (!canSetEventPoints(meNow())) throw new Error('Solo la Junta y los responsables deciden los puntos de un evento.');
+      if (!canSetEventPoints(meNow())) throw new Error('Solo la Junta deciden los puntos de un evento.');
       const e = EVENTS.find((x) => x.id === id);
       if (!e) throw new Error('Ese evento no existe.');
       const n = Number(points);
@@ -441,6 +473,16 @@ function delayFor(latency) {
 }
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const WEEKDAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const cleanEmail = (e) => String(e).trim().toLowerCase();
+export const maskEmail = (e) => { const [u, d] = e.split('@'); return `${u.slice(0, 2)}***@${d}`; };
+// Formato de users.phone: +prefijo y 8 a 15 cifras. Sin prefijo, se entiende España.
+export function normalizePhone(v) {
+  const raw = String(v ?? '').replace(/[\s().-]/g, '');
+  const n = raw.startsWith('+') ? raw : raw.length === 9 ? `+34${raw}` : raw;
+  return /^\+[0-9]{8,15}$/.test(n) ? n : null;
+}
+function checkPassword(p) { if (String(p).length < 8) throw new Error('La contraseña necesita al menos 8 caracteres.'); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const normalize = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function safeStorage() {

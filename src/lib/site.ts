@@ -1,4 +1,12 @@
 export const site = {
+  // Área de socios. Mientras se diseña, los botones de la web abren la demo navegable.
+  // Cuando el panel esté conectado a Supabase, se cambian aquí y en ningún otro sitio.
+  panel: {
+    acceso: '/panel/demo/#/acceso',
+    alta: '/panel/demo/#/hazte-socio',
+    // Después de pagar en Stripe (/socios/gracias): crear la cuenta del panel.
+    crearCuenta: '/panel/demo/#/crear-cuenta',
+  },
   name: 'Start UC3M',
   claim: 'Somos gente haciendo cosas',
   description:

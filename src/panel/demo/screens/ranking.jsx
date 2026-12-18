@@ -4,15 +4,15 @@ import { Avatar, Empty, FakeQr, Load, Rolling, Sello, Skeleton, roleLine, useApp
 import { go, useApi } from '../router.js';
 import { ComunidadHead, PageTitle } from './comunidad.jsx';
 
-// Puntos y Starter del mes. Se suman los puntos de cada evento al que asistes (se confirma la
-// asistencia y llegan 24 h después). Ranking: solo Starters.
+// Puntos y Starter del mes. Se suman los puntos de cada evento cuyo QR escaneas, al momento.
+// Ranking: solo Starters.
 export function Ranking() {
   const { api, me } = useApp();
   const q = useApi(api, 'ranking', {}, []);
   return (
     <>
       <ComunidadHead current="ranking" />
-      <p className="t-soft" style={{ fontSize: 14 }}>Puntos: los de cada evento al que asistes (se confirma tu asistencia y llegan 24 h después).</p>
+      <p className="t-soft" style={{ fontSize: 14 }}>Puntos: los de cada evento cuyo QR escaneas en la puerta. Se suman al momento.</p>
       <Load q={q} skeleton={<><div className="skel" style={{ height: 170 }} /><Skeleton h={60} n={6} /></>}>
         {(d) => (
           <div className="two-col">
@@ -20,7 +20,7 @@ export function Ranking() {
               <StarterMes s={d.starterOfMonth} />
               <section className="home-sec" aria-label={`Ranking de ${d.month}`}>
                 <div className="section-h"><h2 className="t-h home-h">Ranking de {d.month}</h2>{d.myRank && <span className="t-soft num">Vas {d.myRank}.º</span>}</div>
-                {d.ranking.length === 0 ? <Empty icon="sparkles" title="Aún no hay puntos este mes">Llegan 24 h después de cada evento al que asistes.</Empty> : (
+                {d.ranking.length === 0 ? <Empty icon="sparkles" title="Aún no hay puntos este mes">Se suman al escanear el QR de cada evento.</Empty> : (
                   <ol className="card rank">
                     {d.ranking.map((x, i) => (
                       <li key={x.id} className={`rank-row ${x.id === me.id ? 'is-me' : ''}`}>
@@ -32,7 +32,7 @@ export function Ranking() {
                   </ol>
                 )}
               </section>
-              {me.kind !== 'starter' && <p className="t-soft" style={{ fontSize: 14 }}>Como socio no entras en el ranking: es para el equipo de Start. Tus sellos siguen sumando en tu perfil.</p>}
+              {me.title === 'socio' && <p className="t-soft" style={{ fontSize: 14 }}>Como socio no entras en el ranking: es para el equipo de Start. Tus sellos siguen sumando en tu perfil.</p>}
             </div>
             <aside className="col-side">
               <div className="card form"><b>Cómo se elige</b><p className="t-soft" style={{ fontSize: 14 }}>Gana quien más puntos tenga al cerrar el mes. Sale en la portada de la web con su LinkedIn solo si ha dado su consentimiento.</p><p className="t-soft" style={{ fontSize: 13 }}>Por decidir con la Junta: cuántos puntos vale cada cosa y si el ganador lo valida la Junta.</p></div>

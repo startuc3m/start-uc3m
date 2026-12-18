@@ -1,5 +1,6 @@
 import React from 'react';
 import './Socios.css';
+import { site } from '../lib/site';
 
 /**
  * Pagina de vuelta desde Stripe.
@@ -20,18 +21,23 @@ export default function SociosGracias() {
         <h1>Pago recibido</h1>
 
         <p>
-          Gracias por hacerte socio de Start UC3M. Estamos confirmando el pago: en cuanto
-          esté listo te llega un correo con tu <strong>número de socio</strong>.
+          Gracias por hacerte socio de Start UC3M. En cuanto se confirme el pago te llega un
+          correo con tu <strong>número de socio</strong>.
         </p>
 
         <p>
-          Suele tardar menos de un minuto. Si pasados unos minutos no ves nada, revisa la
-          carpeta de spam antes de escribirnos.
+          Mientras, crea tu cuenta del <strong>área de socios</strong>: eventos, puntos, sellos,
+          oportunidades y tu carné. Te lleva un minuto.
         </p>
 
-        <a href="/" className="socios-gracias__volver">
-          Volver al inicio
-        </a>
+        <div className="socios-gracias__acciones">
+          <a href={site.panel.crearCuenta} className="socios-gracias__volver socios-gracias__cuenta">
+            Crear mi cuenta del área de socios <span aria-hidden="true">→</span>
+          </a>
+          <a href="/" className="socios-gracias__volver socios-gracias__secundario">
+            Volver al inicio
+          </a>
+        </div>
       </div>
     </div>
   );

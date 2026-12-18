@@ -36,9 +36,9 @@ export function Mapa({ params }) {
                       {f.types.map((t, i) => {
                         const size = 42 + (t.count / max) * 30; // 42-72 px: dos por fila en el móvil
                         return (
-                          <a key={t.code} href={`#/mapa/${t.code}`} className={`bubble press ${t.code === d.myType ? 'is-me' : ''}`} style={{ '--b': `${size}px`, '--i': i }}
-                            aria-label={`${t.code}, ${t.name}: ${t.count} ${t.count === 1 ? 'persona' : 'personas'}${t.code === d.myType ? ' (tu tipo)' : ''}`}>
-                            <span className="code">{t.code}</span><b className="num">{t.count}</b>
+                          <a key={t.code} href={`#/mapa/${t.code}`} className={`bubble press ${t.code === d.myType ? 'is-me' : ''}`} style={{ '--b': `${size}px`, '--i': i }}>
+                            <span className="code">{t.code}</span> <b className="num">{t.count}</b>
+                            <span className="sr-only"> {t.count === 1 ? 'persona' : 'personas'}, {t.name}{t.code === d.myType ? ' (tu tipo)' : ''}</span>
                           </a>
                         );
                       })}

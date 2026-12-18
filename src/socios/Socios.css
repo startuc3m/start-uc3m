@@ -585,6 +585,30 @@
   transform: translateY(-1px);
 }
 
+.socios-gracias__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.socios-gracias__acciones .socios-gracias__volver {
+  margin-top: 0;
+  min-height: 48px;
+}
+
+.socios-gracias__cuenta {
+  background: var(--color-lime);
+  color: #12123a;
+}
+
+.socios-gracias__secundario {
+  background: transparent;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px #ffffff8c;
+}
+
 @media (max-width: 480px) {
   .socios__opcion {
     padding: 0.9rem;

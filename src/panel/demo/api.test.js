@@ -36,27 +36,6 @@ describe('api de la demo', () => {
     expect((await api('people', { q: 'lucia' })).people[0].name).toBe('Lucía Martín');
   });
 
-  it('Eventos confirma la asistencia y a las 24 h llegan los puntos y el sello', async () => {
-    const { api } = make();
-    await expect(api('event.attendees', { id: 'taller-ventas' })).rejects.toThrow('Solo la Junta, los responsables, Eventos y RRHH');
-    await api('demo.settings', { viewAs: 'responsable' }); // Responsable de RRHH
-    expect((await api('event.attendees', { id: 'taller-ventas' })).people.length).toBeGreaterThan(0);
-    await api('demo.settings', { viewAs: 'socio' });
-    await expect(api('event.attendance', { id: 'taller-ventas', person: 'lucia', on: true })).rejects.toThrow('Solo la Junta, los responsables, Eventos y RRHH');
-    await api('demo.settings', { viewAs: 'eventos' });
-    const { people } = await api('event.attendees', { id: 'taller-ventas' });
-    expect(people.map((x) => x.id)).toContain('lucia');
-    await expect(api('event.attendance', { id: 'cena', person: 'gema', on: true })).rejects.toThrow('día del evento');
-    await expect(api('event.attendance', { id: 'camp', person: 'lucia', on: false })).rejects.toThrow('cerrada');
-    const r = await api('event.attendance', { id: 'taller-ventas', person: 'lucia', on: true });
-    expect(r.people.find((x) => x.id === 'lucia').confirmed).toBe(true);
-    expect(r.event.pointsGiven).toBe(false);
-    expect(r.event.pointsAt).toBe('sáb 21 nov · 18:00');
-    // Camp: asistencia confirmada y pasadas las 24 h → Álvaro tiene sus puntos y su sello.
-    const camp = (await api('event', { id: 'camp' })).event;
-    expect([camp.pointsGiven, camp.attended, camp.hasStamp]).toEqual([true, true, true]);
-  });
-
   it('valida el perfil antes de guardar', async () => {
     const { api } = make();
     await expect(api('profile.update', { name: '  ' })).rejects.toThrow('Nombre');
@@ -79,13 +58,27 @@ describe('api de la demo', () => {
     await expect(api('borrar-todo')).rejects.toThrow('Acción desconocida');
   });
 
-  it('el CV es privado: solo aparece en los interesados de una oferta', async () => {
+  it('el CV es información general: se ve en el perfil de cada socio (decisión 0009)', async () => {
     const { api } = make();
-    const { people } = await api('offer.interested', { id: 'astro' });
-    expect(people.every((x) => 'cv' in x && x.status === 'nuevo')).toBe(true);
-    expect((await api('person', { id: 'pablo' })).person.cv).toBeUndefined();
-    await api('applicant.status', { offer: 'astro', person: 'pablo', status: 'contactado' });
-    expect((await api('offer.interested', { id: 'astro' })).people.find((x) => x.id === 'pablo').status).toBe('contactado');
+    expect((await api('person', { id: 'pablo' })).person.cv.name).toBe('CV-Pablo-Herrera.pdf');
+    await expect(api('offer.interested', { id: 'astro' })).rejects.toThrow('Acción desconocida');
+  });
+
+  it('el correo nunca sale en el perfil de otra persona (decisión 0010)', async () => {
+    const { api } = make();
+    const { person } = await api('person', { id: 'hugo' });
+    expect(person.email).toBeUndefined();
+    expect(person.phone).toBeUndefined();
+    expect('email' in (await api('prefs')).prefs.privacy).toBe(false);
+  });
+
+  it('las ofertas enlazan fuera y publicar pide el enlace (decisión 0008)', async () => {
+    const { api } = make();
+    expect((await api('offer', { id: 'growth' })).offer.applyUrl).toMatch(/^https:\/\//);
+    expect((await api('offer', { id: 'astro' })).offer.applyLabel).toBe('Escribir para aplicar');
+    await expect(api('offer.create', { title: 'Prueba' })).rejects.toThrow('enlace');
+    const { offer } = await api('offer.create', { title: 'Prueba', apply: 'https://example.com/x' });
+    expect(offer.applyUrl).toBe('https://example.com/x');
   });
 
   it('sube y quita tu CV', async () => {
@@ -106,12 +99,12 @@ describe('api de la demo', () => {
 describe('roles y puntos (modelo de la PR #87)', () => {
   it('«Ver como» cambia el cargo y los permisos', async () => {
     const { api } = make();
-    expect((await api('me')).me.canManage).toBe(true);
     await api('demo.settings', { viewAs: 'socio' });
     const { me } = await api('me');
     expect([me.canManage, me.canPublish, me.positionLabel]).toEqual([false, false, 'Socio']);
     await api('demo.settings', { viewAs: 'responsable' });
-    expect((await api('me')).me.positionLabel).toBe('Responsable de RRHH');
+    const r = (await api('me')).me;
+    expect([r.canManage, r.canPublish]).toEqual([true, true]);
   });
 
   it('la Junta pone el enlace de las entradas de un evento', async () => {
@@ -132,54 +125,6 @@ describe('roles y puntos (modelo de la PR #87)', () => {
     expect((await api('event.photo', { id: 'feria', cover: 'pitch' })).event.cover).toBe('pitch');
     await expect(api('event.album', { id: 'feria', url: 'drive.google.com' })).rejects.toThrow('https://');
     expect((await api('event.album', { id: 'feria', url: 'https://drive.google.com/fotos' })).event.photosUrl).toBe('https://drive.google.com/fotos');
-  });
-
-  it('si Junta o un responsable marcan «Asistió», a las 24 h se suman los puntos', async () => {
-    const { api } = make();
-    const pts = async (id) => (await api('ranking')).ranking.find((x) => x.id === id)?.points;
-    const before = { lucia: await pts('lucia'), alvaro: await pts('alvaro'), hugo: await pts('hugo') };
-    await api('demo.settings', { viewAs: 'responsable' });
-    await api('event.attendance', { id: 'taller-ventas', person: 'lucia', on: true });
-    await api('demo.settings', { viewAs: 'junta' });
-    await api('event.attendance', { id: 'taller-ventas', person: 'alvaro', on: true });
-    // Antes de las 24 h: confirmados, pero sin puntos todavía.
-    expect(await pts('lucia')).toBe(before.lucia);
-    expect((await api('event', { id: 'taller-ventas' })).event.pointsGiven).toBe(false);
-    // Pasadas las 24 h: +10 a cada confirmado (y su sello); a los demás, nada.
-    await api('demo.settings', { later: true });
-    expect((await api('event', { id: 'taller-ventas' })).event.pointsGiven).toBe(true);
-    expect(await pts('lucia')).toBe(before.lucia + 10);
-    expect(await pts('alvaro')).toBe(before.alvaro + 10);
-    expect(await pts('hugo')).toBe(before.hugo);
-    expect((await api('me')).me.stamps).toContain('ventas');
-    await expect(api('event.attendance', { id: 'taller-ventas', person: 'diego', on: true })).rejects.toThrow('cerrada');
-  });
-
-  it('quien no va sin cancelar con 24 h pierde 10 puntos; cancelar a tiempo no penaliza', async () => {
-    const { api } = make();
-    const pts = async (id) => (await api('ranking')).ranking.find((x) => x.id === id)?.points;
-    await api('demo.settings', { viewAs: 'junta' });
-    const before = { lucia: await pts('lucia'), alvaro: await pts('alvaro') };
-    const { people } = await api('event.attendees', { id: 'taller-ventas' });
-    expect(people.find((x) => x.id === 'nora').cancel).toBe('a-tiempo');
-    expect(people.find((x) => x.id === 'ivan').cancel).toBe('tarde');
-    await expect(api('event.attendance', { id: 'taller-ventas', person: 'nora', on: true })).rejects.toThrow('canceló a tiempo');
-    await api('event.attendance', { id: 'taller-ventas', person: 'lucia', on: true });
-    await api('demo.settings', { later: true });
-    expect(await pts('lucia')).toBe(before.lucia + 10); // vino
-    expect(await pts('alvaro')).toBe(before.alvaro - 10); // apuntado, no vino, no canceló
-    const after = (await api('event.attendees', { id: 'taller-ventas' })).people;
-    expect(after.find((x) => x.id === 'ivan').penalized).toBe(true); // canceló tarde
-    expect(after.find((x) => x.id === 'nora').penalized).toBe(false); // canceló a tiempo
-    expect((await api('event', { id: 'taller-ventas' })).event.penalized).toBe(true);
-  });
-
-  it('si nadie pasa lista no se penaliza a nadie', async () => {
-    const { api } = make();
-    const pts = async (id) => (await api('ranking')).ranking.find((x) => x.id === id)?.points;
-    const before = await pts('alvaro');
-    await api('demo.settings', { later: true });
-    expect(await pts('alvaro')).toBe(before);
   });
 
   it('los responsables tienen los mismos permisos que la Junta', async () => {
@@ -203,19 +148,80 @@ describe('roles y puntos (modelo de la PR #87)', () => {
     expect((await api('ranking')).ranking.find((x) => x.id === 'alvaro').points).toBe(before + 20);
   });
 
-  it('pagar la cuota no da acceso: queda pendiente', async () => {
+  it('pagar el Neon Pass da acceso al momento (decisión 0002)', async () => {
     const { api } = make();
-    expect((await api('member.join', { plan: 'curso' })).status).toBe('pendiente');
+    expect((await api('member.join', { plan: 'curso' })).status).toBe('pagada');
+  });
+
+  it('los puntos llegan al escanear el QR del evento, una sola vez (decisión 0004)', async () => {
+    const { api } = make();
+    const first = await api('event.checkin', { id: 'notion' });
+    expect(first.isNew).toBe(true);
+    expect((await api('event.checkin', { id: 'notion' })).isNew).toBe(false);
   });
 });
 
-describe('acceso solo con correos autorizados', () => {
-  it('pide código solo a correos invitados y comprueba el código', async () => {
+describe('acceso, activación y alta (spec 001)', () => {
+  it('entrar con correo y contraseña solo funciona con una cuenta que existe', async () => {
     const { api } = make();
-    await expect(api('auth.request', { email: 'cualquiera@gmail.com' })).rejects.toThrow('no tiene invitación');
-    const { demoCode } = await api('auth.request', { email: 'Nora.Prieto@alumnos.uc3m.es ' });
-    await expect(api('auth.verify', { email: 'nora.prieto@alumnos.uc3m.es', code: '000000' })).rejects.toThrow('incorrecto');
-    expect((await api('auth.verify', { email: 'nora.prieto@alumnos.uc3m.es', code: demoCode })).ok).toBe(true);
-    await expect(api('auth.google', { email: 'nora@gmail.com' })).rejects.toThrow('no está autorizada');
+    await expect(api('auth.login', { email: 'nadie@gmail.com', password: 'start2026' })).rejects.toThrow('Correo o contraseña incorrectos');
+    await expect(api('auth.login', { email: 'alvaro.carpintero@alumnos.uc3m.es', password: 'otra-cosa' })).rejects.toThrow('Correo o contraseña incorrectos');
+    expect((await api('auth.login', { email: ' Alvaro.Carpintero@alumnos.uc3m.es', password: 'start2026' })).ok).toBe(true);
+  });
+
+  it('activar: manda código a socios de antes y a quien pagó; a otros no manda nada', async () => {
+    const { api } = make();
+    await expect(api('access.activate', { email: 'lucia' })).rejects.toThrow('correo completo');
+    expect((await api('access.activate', { email: 'lucia@gmail.com' })).sent).toBe(false);
+    const r = await api('access.activate', { email: 'Lucia.Martin@alumnos.uc3m.es ' });
+    expect(r.sent).toBe(true);
+    expect(r.masked).toBe('lu***@alumnos.uc3m.es');
+    expect((await api('access.activate', { email: 'nora.prieto@alumnos.uc3m.es' })).sent).toBe(true);
+  });
+
+  it('el código correcto abre el alta con la etiqueta y el número del CSV', async () => {
+    const { api } = make();
+    await expect(api('access.verify', { email: 'lucia.martin@alumnos.uc3m.es', code: '000000' })).rejects.toThrow('incorrecto');
+    const { pending } = await api('access.verify', { email: 'lucia.martin@alumnos.uc3m.es', code: '482913' });
+    expect(pending).toMatchObject({ email: 'lucia.martin@alumnos.uc3m.es', title: 'socio', number: 17 });
+    await expect(api('access.password', { password: 'corta' })).rejects.toThrow('8 caracteres');
+    expect((await api('access.password', { password: 'una-buena-clave' })).ok).toBe(true);
+    expect((await api('alta.prefill')).prefill.title).toBe('socio');
+  });
+
+  it('crear la cuenta tras pagar: espera a que el pago esté confirmado', async () => {
+    const { api } = make();
+    expect((await api('checkout.status')).paid).toBe(false);
+    await api('member.join', { plan: 'premium', email: 'nora.prieto@alumnos.uc3m.es' });
+    const st = await api('checkout.status');
+    expect(st).toMatchObject({ paid: true, email: 'nora.prieto@alumnos.uc3m.es' });
+    await expect(api('account.create', { email: 'nora.prieto@alumnos.uc3m.es', password: '123' })).rejects.toThrow('8 caracteres');
+    await api('account.create', { email: 'nora.prieto@alumnos.uc3m.es', password: 'una-buena-clave' });
+    expect((await api('account.create', { email: 'nora.prieto@alumnos.uc3m.es', google: true })).ok).toBe(true);
+    const { prefill } = await api('alta.prefill');
+    expect(prefill.title).toBe('starter');
+    expect(prefill.number).toBe(51);
+  });
+
+  it('terminar el alta pide lo obligatorio, y el departamento solo a starters', async () => {
+    const { api } = make();
+    await api('access.verify', { email: 'nora.prieto@alumnos.uc3m.es', code: '482913' });
+    const ok = { firstName: 'Nora', lastName: 'Prieto Gil', phone: '+34 612 345 678', university: 'Universidad Carlos III de Madrid', career: 'Periodismo', course: '2.º', privacy: true };
+    await expect(api('alta.finish', { ...ok, phone: '612' })).rejects.toThrow('Teléfono');
+    await expect(api('alta.finish', { ...ok, privacy: false })).rejects.toThrow('política de privacidad');
+    await expect(api('alta.finish', ok)).rejects.toThrow('departamento');
+    const { me } = await api('alta.finish', { ...ok, department: 'Marketing', type: 'ENFP' });
+    expect(me).toMatchObject({ name: 'Nora Prieto Gil', title: 'starter', department: 'Marketing', number: 51, onboarded: true });
+    const now = (await api('me')).me;
+    expect(now).toMatchObject({ title: 'starter', department: 'Marketing', points: 0 });
+    expect(now.stampList).toHaveLength(0);
+  });
+
+  it('un socio de antes no elige departamento y el correo ya activado no vuelve a pedir código', async () => {
+    const { api } = make();
+    await api('access.verify', { email: 'lucia.martin@alumnos.uc3m.es', code: '482913' });
+    const { me } = await api('alta.finish', { firstName: 'Lucía', lastName: 'Martín', phone: '+34600000000', university: 'Universidad Carlos III de Madrid', career: 'ADE', course: '3.º', privacy: true, department: 'IT' });
+    expect(me).toMatchObject({ title: 'socio', department: null, number: 17 });
+    expect((await api('access.activate', { email: 'lucia.martin@alumnos.uc3m.es' })).sent).toBe(false);
   });
 });

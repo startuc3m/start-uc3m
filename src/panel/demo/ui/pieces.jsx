@@ -48,8 +48,9 @@ export const Sello = ({ stamp, size = 84, rotate = 0, empty = false, className =
 );
 
 const ROT = [-8, 6, -4, 5, -6, 8, -3, 4];
+// Tira de sellos: se desplaza en horizontal, también con el teclado (flechas) al tener el foco.
 export const Sellos = ({ list, size = 84, next }) => (
-  <div className="sellos">
+  <div className="sellos" tabIndex={0} role="region" aria-label={`Sellos: ${list.length}`}>
     {list.map((s, i) => <Sello key={s.id} stamp={s} size={size} rotate={ROT[i % ROT.length]} />)}
     {next && <Sello stamp={{ date: next }} empty size={size} />}
   </div>
@@ -96,8 +97,10 @@ export function FakeQr({ seed = 42, label = 'Código QR' }) {
   );
 }
 
-// Carné Start. `own` = el tuyo (con número, nivel y sellos); si no, el de otra persona (con su frase).
+// Carné Start. `own` = el tuyo (con número, QR personal, puntos y sellos); si no, el de otra persona (con su frase).
+// El QR personal identifica al socio en la puerta; los puntos se suman escaneando el QR del evento.
 export function Carne({ person, own = false, animateRing = false, className = '' }) {
+  const app = useApp();
   return (
     <article className={`carne ${className}`} aria-label={own ? 'Tu carné de Start' : `Carné de ${person.name}`}>
       <div className="top">
@@ -111,6 +114,11 @@ export function Carne({ person, own = false, animateRing = false, className = ''
           <p className="sub">{[!own && person.university, !own && person.career, !own && person.course, roleLine(person), own && person.type].filter(Boolean).join(' · ')}</p>
           {own ? <p className="big num">Nº {String(person.number).padStart(4, '0')}</p> : <p className="big num">{person.points ?? 0}<small>PUNTOS</small></p>}
         </div>
+        {own && app?.openQr && (
+          <button type="button" className="qr press" onClick={app.openQr} aria-label="Ampliar tu QR de socio" style={{ viewTransitionName: app.qrOpen ? 'none' : 'my-qr' }}>
+            <FakeQr seed={person.number} label="Tu QR de socio" />
+          </button>
+        )}
       </div>
       {own ? (
         <div className="bottom"><span className="num">{person.points ?? 0} PUNTOS</span><span className="num">{person.stampList?.length ?? 0} {person.stampList?.length === 1 ? 'SELLO' : 'SELLOS'}</span></div>
@@ -243,7 +251,7 @@ export function Sheet({ open, onClose, title, children }) {
   );
 }
 
-export const roleLine = (x) => x.positionLabel ?? (x.role === 'starter' ? `Starter${x.dept ? ` · ${x.dept}` : ''}` : 'Socio');
+export const roleLine = (x) => x.titleLabel ?? x.positionLabel ?? 'Socio';
 
 // Número que rueda al cambiar (sube: entra desde abajo; baja: desde arriba).
 export function Rolling({ value }) {

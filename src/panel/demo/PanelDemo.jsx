@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import './panel.css';
 import './screens.css';
 import { createDemoApi } from './api.js';
@@ -10,20 +11,21 @@ import { Avatar, Ctx, Logo } from './ui/pieces.jsx';
 import Celebracion from './ui/Celebracion.jsx';
 import Toast from './ui/Toast.jsx';
 import DemoPanel from './DemoPanel.jsx';
+import { QrModal } from './ui/QrModal.jsx';
 import { Gente, Persona } from './screens/comunidad.jsx';
 import { Inicio } from './screens/inicio.jsx';
 import { Ranking } from './screens/ranking.jsx';
 import { Evento, Eventos } from './screens/eventos.jsx';
 import { Ajustes, HazteSocio, Socio } from './screens/ajustes.jsx';
 import { Mapa } from './screens/mapa.jsx';
-import { Interesados, Oferta, Ofertas, Publicar } from './screens/ofertas.jsx';
+import { Oferta, Ofertas, Publicar } from './screens/ofertas.jsx';
 import { Editar, Perfil } from './screens/perfil.jsx';
-import { Acceso, Alta } from './screens/acceso.jsx';
+import { Acceso, Alta, CrearCuenta } from './screens/acceso.jsx';
 import { Gestion } from './screens/gestion.jsx';
 
-const SCREENS = { inicio: Inicio, gente: Gente, persona: Persona, mapa: Mapa, eventos: Eventos, evento: Evento, ofertas: Ofertas, oferta: Oferta, interesados: Interesados, publicar: Publicar, perfil: Perfil, editar: Editar, ajustes: Ajustes, socio: Socio, ranking: Ranking, gestion: Gestion };
+const SCREENS = { inicio: Inicio, gente: Gente, persona: Persona, mapa: Mapa, eventos: Eventos, evento: Evento, ofertas: Ofertas, oferta: Oferta, publicar: Publicar, perfil: Perfil, editar: Editar, ajustes: Ajustes, socio: Socio, ranking: Ranking, gestion: Gestion };
 // Título pequeño de la barra de arriba (aparece al bajar, cuando el título grande ya no se ve).
-const TITLE = { inicio: 'Inicio', gente: 'Comunidad', mapa: 'Comunidad', eventos: 'Eventos', evento: 'Evento', ofertas: 'Oportunidades', oferta: 'Oportunidad', interesados: 'Interesados', publicar: 'Publicar', perfil: 'Mi perfil', editar: 'Editar perfil', ajustes: 'Ajustes', socio: 'Membresía', persona: 'Perfil', ranking: 'Comunidad', gestion: 'Gestión' };
+const TITLE = { inicio: 'Inicio', gente: 'Comunidad', mapa: 'Comunidad', eventos: 'Eventos', evento: 'Evento', ofertas: 'Oportunidades', oferta: 'Oportunidad', publicar: 'Publicar', perfil: 'Mi perfil', editar: 'Editar perfil', ajustes: 'Ajustes', socio: 'Membresía', persona: 'Perfil', ranking: 'Comunidad', gestion: 'Gestión' };
 const NAV = [['inicio', '#/inicio', 'home', 'Inicio'], ['comunidad', '#/comunidad', 'users', 'Comunidad'], ['eventos', '#/eventos', 'calendar', 'Eventos'], ['ofertas', '#/ofertas', 'target', 'Oportunidades']];
 const GESTION_ROUTES = ['gestion', 'publicar'];
 const TABS = ['inicio', 'comunidad', 'eventos', 'ofertas', 'perfil'];
@@ -111,7 +113,7 @@ export default function PanelDemo({ photos }) {
   // Color de la barra del navegador según tema y pantalla.
   useEffect(() => {
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = route.name === 'acceso' || route.name === 'hazteSocio' ? '#13133d' : theme === 'dark' ? '#0e0e26' : '#f8f8fc';
+    if (meta) meta.content = route.name === 'acceso' || route.name === 'crear' || route.name === 'hazteSocio' ? '#13133d' : theme === 'dark' ? '#0e0e26' : '#f8f8fc';
     document.documentElement.style.colorScheme = theme;
     document.body.style.background = theme === 'dark' ? '#0e0e26' : '#f8f8fc';
   }, [theme, route.name]);
@@ -137,17 +139,28 @@ export default function PanelDemo({ photos }) {
 
   const closeParty = useCallback(() => setParty(null), []);
 
+  // QR personal: el pequeño del carné crece hasta la ventana (y vuelve) con una transición de elemento compartido.
+  const [qrOpen, setQrOpen] = useState(false);
+  const morphQr = useCallback((open) => {
+    const run = () => flushSync(() => setQrOpen(open));
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { run(); return; }
+    document.documentElement.dataset.nav = 'qr';
+    document.startViewTransition(run).finished.finally(() => { if (document.documentElement.dataset.nav === 'qr') delete document.documentElement.dataset.nav; });
+  }, []);
+  const openQr = useCallback(() => morphQr(true), [morphQr]);
+  const closeQr = useCallback(() => morphQr(false), [morphQr]);
+
   if (!me) return <div className="pd" data-theme={theme}><div className="pd-boot" aria-busy="true"><Logo className="logo" /></div></div>;
 
-  const ctx = { api, demo, photos, me, refreshMe, toast, celebrate: setParty, reloadScreen: () => setNonce((n) => n + 1), wide, theme, themePref, setTheme };
-  const bare = route.name === 'acceso' || route.name === 'alta' || route.name === 'hazteSocio';
+  const ctx = { qrOpen, openQr, api, demo, photos, me, refreshMe, toast, celebrate: setParty, reloadScreen: () => setNonce((n) => n + 1), wide, theme, themePref, setTheme };
+  const bare = route.name === 'acceso' || route.name === 'crear' || route.name === 'alta' || route.name === 'hazteSocio';
   const Screen = SCREENS[route.name] ?? Inicio;
   const section = SECTION[route.name];
   const deep = Boolean(DEPTH[route.name]);
   const tab = TABS.indexOf(section);
   // Bloque «Gestión» del menú lateral: solo lo que tu cargo te deja hacer.
   const gestion = [
-    (me.canPublish || me.canManage || ['responsable', 'junta'].includes(me.position)) && ['gestion', '#/gestion', 'shield-check', 'Resumen'],
+    me.role === 'junta' && ['gestion', '#/gestion', 'shield-check', 'Resumen'],
     me.canPublish && ['publicar', '#/ofertas/publicar', 'plus', 'Publicar oportunidad'],
   ].filter(Boolean);
   const goBack = () => back(route.name === 'ajustes' ? '/perfil' : route.name === 'socio' ? '/ajustes' : route.name === 'gestion' ? '/perfil' : `/${section === 'perfil' ? 'perfil' : section}`);
@@ -156,7 +169,7 @@ export default function PanelDemo({ photos }) {
     <Ctx.Provider value={ctx}>
       <div className="pd" data-theme={theme} data-route={route.name} onClick={interceptLinks}>
         {bare ? (
-          route.name === 'acceso' ? <Acceso /> : route.name === 'hazteSocio' ? <HazteSocio /> : <Alta params={route.params} />
+          route.name === 'acceso' ? <Acceso params={route.params} /> : route.name === 'crear' ? <CrearCuenta params={route.params} /> : route.name === 'hazteSocio' ? <HazteSocio /> : <Alta params={route.params} />
         ) : (
           <div className={`pd-app ${deep ? 'is-deep' : ''}`}>
             <aside className="pd-side" aria-label="Menú">
@@ -166,14 +179,14 @@ export default function PanelDemo({ photos }) {
               </nav>
               {gestion.length > 0 && (
                 <nav className="side-gest" aria-label="Gestión">
-                  <p className="side-h">Gestión<span>{me.positionLabel}</span></p>
+                  <p className="side-h">Gestión<span>{me.titleLabel}</span></p>
                   {gestion.map(([k, href, icon, label]) => <a key={k} href={href} aria-current={route.name === k ? 'page' : undefined}><Icon name={icon} />{label}</a>)}
                 </nav>
               )}
               <div className={`me ${section === 'perfil' && !GESTION_ROUTES.includes(route.name) && route.name !== 'ajustes' ? 'is-on' : ''}`} style={{ marginTop: 'auto' }}>
                 <a className="me-link press" href="#/perfil" aria-label="Mi perfil">
                   <Avatar person={me} size={36} lime />
-                  <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block' }}>{me.name.split(' ')[0]} {me.name.split(' ')[1]?.[0]}.</b><span className="t-soft" style={{ fontSize: 13 }}>{me.positionLabel}</span></span>
+                  <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block' }}>{me.name.split(' ')[0]} {me.name.split(' ')[1]?.[0]}.</b><span className="t-soft" style={{ fontSize: 13 }}>{me.titleLabel}</span></span>
                 </a>
                 <a className="me-gear press" href="#/ajustes" aria-label="Ajustes" aria-current={route.name === 'ajustes' ? 'page' : undefined}><Icon name="settings" size={19} /></a>
               </div>
@@ -195,6 +208,8 @@ export default function PanelDemo({ photos }) {
             </nav>
           </div>
         )}
+        {qrOpen && <QrModal morph title="Tu QR de socio" seed={me.number} label="Tu QR de socio" big={`Nº ${String(me.number).padStart(4, '0')}`} name={me.name} onClose={closeQr}
+          footer={<p className="t-soft qr-foot">Te identifica como socio. Los puntos se suman escaneando el QR de cada evento.</p>} />}
         <Toast msg={toastMsg} onAction={dismissToast} />
         {party && <Celebracion party={party} onClose={closeParty} />}
         <DemoPanel />

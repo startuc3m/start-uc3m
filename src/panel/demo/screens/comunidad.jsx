@@ -61,7 +61,7 @@ export function Gente() {
                   <section className="home-sec" aria-label="Junta y responsables">
                     <h2 className="t-h home-h">Junta y responsables</h2>
                     <ul className="rail leaders">
-                      {d.leaders.map((x) => <li key={x.id}><a className="card leader press" href={`#/persona/${x.id}`}><Avatar person={x} size={52} /><b>{x.name.split(' ')[0]}</b><span className={`leader-pos ${x.position === 'junta' ? 'is-junta' : ''}`}>{x.position === 'junta' ? 'Junta' : x.department}</span></a></li>)}
+                      {d.leaders.map((x) => <li key={x.id}><a className="card leader press" href={`#/persona/${x.id}`}><Avatar person={x} size={52} /><b>{x.name.split(' ')[0]}</b><span className={`leader-pos ${x.title === 'junta' ? 'is-junta' : ''}`}>{x.title === 'junta' ? 'Junta' : x.department}</span></a></li>)}
                     </ul>
                   </section>
                 )}
@@ -99,19 +99,26 @@ function Ficha({ id, compact = false }) {
   return (
     <Load q={q} skeleton={<><div className="skel" style={{ height: 230, borderRadius: 14 }} /><Skeleton h={48} n={2} /></>}>
       {({ person: x, team, sameType }) => (
+        <>
+        {!compact && <h1 className="sr-only">Perfil de {x.name}</h1>}
         <div className="ficha">
           <Carne person={x} />
           <div style={{ display: 'flex', gap: 8 }}>
             <a className="btn btn--primary btn--block press" href={x.linkedin} target="_blank" rel="noreferrer">Ver LinkedIn</a>
             <button className="btn btn--soft btn--icon press" aria-label={`Compartir el perfil de ${x.name}`} onClick={() => share(x, toast)}><Icon name="share" /></button>
           </div>
+          {x.cv && (
+            <ul className="card links" aria-label="Su CV">
+              {x.cv && <li><button className="link-row press" onClick={() => toast('En la demo no se abren los PDF')}><Icon name="file-text" className="set-ico" /><span className="grow"><span className="t-soft" style={{ display: 'block', fontSize: 13 }}>CV · {x.cv.meta}</span><span className="link-val">Ver CV</span></span><Icon name="chevron-right" className="t-soft" /></button></li>}
+            </ul>
+          )}
           <section aria-label="Sus sellos">
             <div className="section-h"><h2 className="t-h">Sus sellos · {x.stampList.length}</h2></div>
             {x.stampList.length ? <Sellos list={x.stampList} size={compact ? 70 : 84} /> : <p className="t-soft" style={{ marginTop: 8 }}>Todavía no tiene sellos. ¡Invítale al próximo evento!</p>}
           </section>
           {!compact && team.length > 0 && (
             <section aria-label="Su equipo">
-              <div className="section-h" style={{ marginBottom: 10 }}><h2 className="t-h">Su equipo en Start · {x.dept}</h2></div>
+              <div className="section-h" style={{ marginBottom: 10 }}><h2 className="t-h">Su equipo en Start · {x.department}</h2></div>
               <ul className="team-row">{team.slice(0, 4).map((y) => <li key={y.id}><a className="press" href={`#/persona/${y.id}`}><Avatar person={y} size={60} /><span>{y.name.split(' ')[0]}</span></a></li>)}</ul>
             </section>
           )}
@@ -124,6 +131,7 @@ function Ficha({ id, compact = false }) {
             </section>
           )}
         </div>
+        </>
       )}
     </Load>
   );

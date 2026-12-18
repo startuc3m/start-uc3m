@@ -1,4 +1,3 @@
-import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import Icon from '../ui/Icon.jsx';
 import { Avatar, Empty, Load, Skeleton, useApp } from '../ui/pieces.jsx';
 import { useApi } from '../router.js';
@@ -8,37 +7,34 @@ import { PageTitle } from './comunidad.jsx';
 // del gestor de contenidos de la web y va aparte. Aquí solo lo que pasa dentro de la app:
 // oportunidades, puntos y personas con su cargo. Reglas de docs/panel-roles.md (PR #87).
 
-// Quién puede hacer qué dentro de la app. Columnas: socio, starter, responsable, IT autorizado, junta.
+// Quién puede hacer qué dentro de la app. Solo hay dos niveles de permisos (users.role):
+// socio (socios y starters) y Junta (responsables y Junta). Ver docs/panel-modelo.md.
 const MATRIX = [
-  ['Usar la app y tener perfil y CV', ['✓', '✓', '✓', '✓', '✓']],
-  ['Publicar oportunidades y ver a sus interesados', ['', '', '✓', '', '✓']],
-  ['Decidir cuántos puntos vale cada evento', ['', '', '✓', '', '✓']],
-  ['Poner entradas, miniatura y fotos de los eventos', ['', '', '✓', '', '✓']],
-  ['Ver apuntados y confirmar la asistencia a eventos', ['', 'Eventos o RRHH', '✓', '', '✓']],
+  ['Usar la app, tener perfil y CV', ['✓', '✓']],
+  ['Escanear el QR de un evento y sumar sus puntos', ['✓', '✓']],
+  ['Decir «Me interesa» en una oportunidad', ['✓', '✓']],
+  ['Publicar oportunidades con su enlace para aplicar', ['', '✓']],
+  ['Enseñar el QR de un evento y decidir sus puntos', ['', '✓']],
+  ['Poner entradas, miniatura y fotos de los eventos', ['', '✓']],
+  ['Moderar perfiles y corregir puntos', ['', '✓']],
 ];
-const COLS = ['Socio', 'Starter', 'Responsable', 'IT autorizado', 'Junta'];
-export const colOf = (me) => (me.kind !== 'starter' ? 0 : me.position === 'junta' ? 4 : me.manage_users && me.department === 'IT' ? 3 : me.position === 'responsable' ? 2 : 1);
+const COLS = [['Socio', 'Socios y starters'], ['Junta', 'Responsables y Junta']];
+export const colOf = (me) => (me.role === 'junta' ? 1 : 0);
 
 export function Gestion() {
   const { me } = useApp();
   const col = colOf(me);
-  // En el móvil la tabla no cabe: se desplaza sola para que tu columna quede a la vista.
-  const wrap = useRef(null);
-  useEffect(() => {
-    const w = wrap.current, th = w?.querySelector('thead .is-me');
-    if (w && th && w.scrollWidth > w.clientWidth) w.scrollLeft = Math.max(0, th.offsetLeft + th.offsetWidth / 2 - w.clientWidth / 2 - 80);
-  }, [col]);
   const actions = [
-    me.canPublish && ['plus', 'Publicar una oportunidad', 'Prácticas, proyectos, becas… Te llegan los interesados con su CV.', '#/ofertas/publicar'],
-    me.canPublish && ['briefcase', 'Tus oportunidades publicadas', 'Ver interesados, filtrar y contactar.', '#/ofertas/mias'],
-    (['Eventos', 'RRHH'].includes(me.department) || ['junta', 'responsable'].includes(me.position)) && ['users', 'Asistencia a eventos', 'Abre un evento, mira los apuntados y marca quién vino. A las 24 h les llegan los puntos y el sello.', '#/eventos/pasados'],
+    me.canPublish && ['plus', 'Publicar una oportunidad', 'Prácticas, proyectos, becas… Con el enlace o el correo donde se aplica.', '#/ofertas/publicar'],
+    me.canPublish && ['briefcase', 'Tus oportunidades publicadas', 'Revisa las que siguen abiertas y cuántos las guardaron.', '#/ofertas/mias'],
+    me.role === 'junta' && ['qr-code', 'QR de los eventos', 'Abre un evento y pulsa «Enseñar QR del evento» en la puerta. Cada socio lo escanea y suma los puntos al momento.', '#/eventos'],
   ].filter(Boolean);
   const { api } = useApp();
   const sum = useApi(api, 'gestion.summary', {}, []);
   const st = sum.data;
   const stats = st ? [
-    st.offers && ['briefcase', st.offers.published, st.offers.published === 1 ? 'oportunidad publicada' : 'oportunidades publicadas', `${st.offers.interested} interesados · ${st.offers.fresh} nuevos`, '#/ofertas/mias'],
-    st.attendance && ['users', st.attendance.open, st.attendance.open === 1 ? 'evento con asistencia abierta' : 'eventos con asistencia abierta', 'Se cierra 24 h después del evento', '#/eventos/pasados'],
+    st.offers && ['briefcase', st.offers.published, st.offers.published === 1 ? 'oportunidad publicada' : 'oportunidades publicadas', 'Las solicitudes llegan a su web o correo', '#/ofertas/mias'],
+    st.checkin && ['qr-code', st.checkin.open, st.checkin.open === 1 ? 'evento con el check-in abierto' : 'eventos con el check-in abierto', 'Desde 1 h antes hasta que acaba el día', '#/eventos'],
   ].filter(Boolean) : [];
   return (
     <>
@@ -50,12 +46,12 @@ export function Gestion() {
       )}
       <div className="card gest-me">
         <Avatar person={me} size={52} lime />
-        <span className="grow"><span className="t-mono t-soft">Tu cargo</span><b>{me.positionLabel}</b></span>
+        <span className="grow"><span className="t-mono t-soft">Tu cargo</span><b>{me.titleLabel}</b></span>
       </div>
       <section className="home-sec" aria-label="Lo que puedes hacer">
         <h2 className="t-h home-h">Lo que puedes hacer</h2>
         {actions.length === 0 ? (
-          <p className="card form t-soft">Con tu cargo no hay nada que gestionar: usas la app como todo el mundo. Si necesitas algún permiso, pídeselo a IT o a la Junta.</p>
+          <p className="card form t-soft">Con tu cargo no hay nada que gestionar: usas la app como todo el mundo. Si necesitas algún permiso, pídeselo a la Junta.</p>
         ) : (
           <ul className="gest-actions">
             {actions.map(([icon, t, sub, href]) => (
@@ -66,9 +62,9 @@ export function Gestion() {
       </section>
       <section className="home-sec" aria-labelledby="matrix-t">
         <h2 id="matrix-t" className="t-h home-h">Quién puede hacer qué</h2>
-        <div className="matrix-wrap card" ref={wrap}>
+        <div className="matrix-wrap card">
           <table className="matrix">
-            <thead><tr><th scope="col"><span className="sr-only">Acción</span></th>{COLS.map((c, i) => <th key={c} scope="col" className={i === col ? 'is-me' : ''}>{c}{i === col && <span className="matrix-you">Tú</span>}</th>)}</tr></thead>
+            <thead><tr><th scope="col"><span className="sr-only">Acción</span></th>{COLS.map(([c, sub], i) => <th key={c} scope="col" className={i === col ? 'is-me' : ''}>{c}<span className="matrix-sub">{sub}</span>{i === col && <span className="matrix-you">Tú</span>}</th>)}</tr></thead>
             <tbody>
               {MATRIX.map(([label, cells]) => (
                 <tr key={label}><th scope="row">{label}</th>{cells.map((v, i) => <td key={i} className={i === col ? 'is-me' : ''}>{v === '✓' ? <Icon name="check" size={16} stroke={3} title="Sí" /> : v ? <span className="matrix-note">{v}</span> : <span className="matrix-no" aria-label="No">·</span>}</td>)}</tr>
@@ -76,7 +72,7 @@ export function Gestion() {
             </tbody>
           </table>
         </div>
-        <p className="set-foot">Los cargos y permisos los gestionan IT y la Junta fuera de la app. Editar la web (Start Skills, eventos, blog) va aparte, en el gestor de contenidos de la web.</p>
+        <p className="set-foot">Los cargos los cambia la Junta. Editar la web (Start Skills, eventos, blog) va aparte, en el gestor de contenidos de la web.</p>
       </section>
     </>
   );

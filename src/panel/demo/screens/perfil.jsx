@@ -18,7 +18,7 @@ export function Perfil() {
           <section className="card level-card" aria-label="Tus puntos">
             <p className="t-mono t-soft">Tus puntos</p>
             <p className="num" style={{ fontFamily: 'var(--f-display)', fontSize: 48, lineHeight: 1, color: 'var(--brand-text)' }}>{me.points} <small style={{ fontSize: 18 }}>puntos</small></p>
-            <p className="t-soft">Se suman al asistir a eventos: llegan 24 h después.</p>
+            <p className="t-soft">Se suman al momento cuando escaneas el QR de un evento.</p>
           </section>
           <CvCard />
         </div>
@@ -29,7 +29,7 @@ export function Perfil() {
             <Sellos list={me.stampList} next="30 NOV" />
           </section>
           <section aria-label="Personalidad">
-            <p className="t-mono t-soft" style={{ marginBottom: 8 }}>Personalidad</p>
+            <h2 className="t-h" style={{ marginBottom: 8 }}>Personalidad</h2>
             <a className={`card feed-row press bg-${me.family.color}`} href={`#/mapa/${me.type}`} style={{ padding: 16, border: 0, color: 'var(--ink-fixed)' }}>
               <span className="grow"><span className="t-mono" style={{ display: 'block' }}>{me.family.name}</span><b style={{ fontSize: 18 }}>{me.type} · {TYPE_NAMES[me.type]}</b></span>
               <span style={{ fontWeight: 600 }}>Ver en el mapa</span><Icon name="chevron-right" />
@@ -134,13 +134,11 @@ export function Editar() {
 
 // Entrada a Gestión: solo si tu cargo te deja gestionar algo dentro de la app.
 function Gestion({ me }) {
-  const asistencia = ['Eventos', 'RRHH'].includes(me.department) || ['junta', 'responsable'].includes(me.position);
-  const n = [me.canPublish, asistencia].filter(Boolean).length;
-  if (!n) return null;
+  if (me.role !== 'junta') return null;
   return (
     <a className="card gest-entry press" href="#/gestion">
       <span className="gest-ico"><Icon name="shield-check" size={20} /></span>
-      <span className="grow"><b>Gestión</b><span className="t-soft">{me.positionLabel} · {[me.canPublish && 'oportunidades', asistencia && 'asistencia a eventos'].filter(Boolean).join(', ')}</span></span>
+      <span className="grow"><b>Gestión</b><span className="t-soft">{me.titleLabel} · oportunidades, QR y puntos de los eventos</span></span>
       <Icon name="chevron-right" className="t-soft" />
     </a>
   );
@@ -168,7 +166,7 @@ function Enlaces({ me }) {
   );
 }
 
-// Tu CV: privado. Solo lo ve quien publica una oferta a la que te apuntas.
+// Tu CV: opcional y visible para los demás socios en tu perfil (decisión 0009).
 function CvCard() {
   const { api, me, refreshMe, toast } = useApp();
   const input = useRef(null);
@@ -184,7 +182,7 @@ function CvCard() {
     <section className="card cv-card" aria-labelledby="cv-t">
       <div className="section-h">
         <h2 id="cv-t" className="t-h">Tu CV</h2>
-        <span className="cv-private"><Icon name="lock" size={13} /> Privado</span>
+        <span className="cv-private"><Icon name="users" size={13} /> Visible para socios</span>
       </div>
       {me.cv ? (
         <div className="cv-file">
@@ -198,7 +196,7 @@ function CvCard() {
           <Icon name="upload" size={22} /><b>{busy ? 'Subiendo…' : 'Sube tu CV en PDF'}</b><span className="t-soft">Hasta 5 MB</span>
         </button>
       )}
-      <p className="t-soft" style={{ fontSize: 14 }}>No es público. Cuando marcas «Me interesa» en una oferta, quien la publica puede verlo para filtrar y escribirte.</p>
+      <p className="t-soft" style={{ fontSize: 14 }}>Es opcional. Si lo subes, los demás socios pueden verlo en tu perfil.</p>
       <input ref={input} type="file" accept="application/pdf" hidden onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
     </section>
   );

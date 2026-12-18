@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../ui/Icon.jsx';
-import { Avatar, Empty, Img, Load, Sello, Skeleton, useApp } from '../ui/pieces.jsx';
+import { Empty, Img, Load, Sello, Skeleton, useApp } from '../ui/pieces.jsx';
+import { QrModal, ScanModal } from '../ui/QrModal.jsx';
 import { useApi } from '../router.js';
 import { TODAY, EVENT_POINT_OPTIONS } from '../data.js';
 import { PageTitle } from './comunidad.jsx';
@@ -61,8 +62,13 @@ export function Eventos({ path }) {
 // Calendario: cada día con plan lleva el sello del evento (su color y su nombre), los
 // eventos de varios días se unen con una franja, y al pasar el ratón o tocar un día se
 // abre una ventanita con el evento y un enlace para verlo.
+// El calendario abre en el mes real y marca el día real de hoy. El resto de la demo
+// (próximos, pasados, check-in) sigue con su fecha de ejemplo, TODAY.
+const realToday = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth(), d.getDate()); };
+
 function Calendar({ all }) {
-  const [y0, m0] = TODAY.split('-').map(Number);
+  const today = useMemo(realToday, []);
+  const [y0, m0] = today.split('-').map(Number);
   const [month, setMonth] = useState({ y: y0, m: m0 - 1 });
   const [dir, setDir] = useState('');
   const [pop, setPop] = useState(null); // { e, x, y, up }
@@ -115,20 +121,21 @@ function Calendar({ all }) {
           const key = iso(month.y, month.m, i + 1);
           const hit = byDay[key]?.[0];
           const past = key < TODAY;
-          const cls = `${past ? 'is-past' : ''} ${key === TODAY ? 'is-today' : ''}`;
-          if (!hit) return <span key={key} className={`cal-day ${cls}`}><span className="cal-n num">{i + 1}</span></span>;
+          const cls = `${past ? 'is-past' : ''} ${key === today ? 'is-today' : ''}`;
+          if (!hit) return <span key={key} className={`cal-day ${cls}`} aria-current={key === today ? 'date' : undefined}><span className="cal-n num">{i + 1}</span></span>;
           const { e } = hit;
           const col = (i + offset) % 7;
           const bandL = !hit.first && col !== 0, bandR = !hit.last && col !== 6;
           return (
-            <button key={key} className={`cal-day has-ev ${cls} ${pop?.e.id === e.id ? 'is-open' : ''} ${bandL ? 'band-l' : ''} ${bandR ? 'band-r' : ''}`}
+            <button key={key} aria-current={key === today ? 'date' : undefined} className={`cal-day has-ev ${cls} ${pop?.e.id === e.id ? 'is-open' : ''} ${bandL ? 'band-l' : ''} ${bandR ? 'band-r' : ''}`}
               style={{ '--c': `var(--${e.stamp.color})` }}
-              aria-label={`${i + 1} de ${MONTHS[month.m].toLowerCase()}: ${e.title}`} aria-haspopup="dialog" aria-expanded={pop?.e.id === e.id}
+              aria-haspopup="dialog" aria-expanded={pop?.e.id === e.id}
               onClick={(ev) => (pop?.e.id === e.id ? setPop(null) : open(e, ev.currentTarget))}
               onPointerEnter={(ev) => { if (ev.pointerType === 'mouse') { clearTimeout(hoverT.current); const el = ev.currentTarget; hoverT.current = setTimeout(() => open(e, el), 90); } }}
               onPointerLeave={(ev) => { if (ev.pointerType === 'mouse') { clearTimeout(hoverT.current); hoverT.current = setTimeout(() => setPop((p) => (p?.hover === false ? p : null)), 160); } }}>
               <span className="cal-stamp"><span className="num">{i + 1}</span></span>
               {hit.first && <span className="cal-lbl">{e.stamp.label}</span>}
+              <span className="sr-only">{` · ${e.title}, ${i + 1} de ${MONTHS[month.m].toLowerCase()}`}</span>
             </button>
           );
         })}
@@ -181,89 +188,66 @@ function EventCard({ e }) {
   );
 }
 
-// Lo que da asistir: el sello del evento y, si la Junta lo decide, puntos. El equipo de
-// Eventos confirma quién vino y 24 h después se reparten solos. La Junta fija los puntos aquí.
-function EventPoints({ e, onChange }) {
-  const { api, toast } = useApp();
+// Puntos por QR: la Junta enseña el QR del evento en la puerta y cada socio lo escanea con su
+// móvil. Los puntos y el sello se suman al momento, una sola vez por persona. No hay lista de
+// apuntados ni penalización por no ir. La Junta decide aquí cuántos puntos vale el evento.
+function EventCheckin({ e, onChange }) {
+  const { api, toast, refreshMe, celebrate } = useApp();
+  const [scan, setScan] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const set = async (n) => {
     try { const r = await api('event.points', { id: e.id, points: n }); onChange(r.event); toast(n ? `Este evento vale ${n} puntos` : 'Este evento no vale puntos'); }
     catch (err) { toast(err.message); }
   };
-  const soft = e.pointsGiven
-    ? (e.attended ? 'Asististe: ya los tienes.' : e.penalized ? `No viniste sin cancelar a tiempo: -${e.penalty} puntos.` : `Se dieron el ${e.pointsAt} a quien asistió.`)
-    : `Se confirma quién asiste y se dan 24 h después (${e.pointsAt}).`;
+  const onScan = async () => {
+    let r;
+    try { r = await api('event.checkin', { id: e.id }); }
+    catch (err) { toast(err.message); throw err; }
+    onChange(r.event);
+    setTimeout(async () => {
+      setScan(false);
+      await refreshMe();
+      if (!r.isNew) { toast('Ya habías escaneado este QR'); return; }
+      celebrate({ kind: 'stamp', title: r.points ? `+${r.points} puntos` : '¡Sello nuevo!', text: `Has escaneado el QR de ${e.title}.${r.stamp ? ` Ya tienes el sello ${r.stamp.label}.` : ''}`, stamp: r.stamp, cta: 'Ver mis sellos', onDone: () => { location.hash = '#/perfil'; } });
+    }, 650);
+  };
+  const what = e.points > 0 ? `${e.points} puntos y el sello ${e.stamp.label}` : `el sello ${e.stamp.label}`;
+  const status = e.checkedIn ? 'Ya lo escaneaste: tienes los puntos y el sello.'
+    : e.checkinOpen ? 'El check-in está abierto: escanea el QR que enseña la Junta en la puerta.'
+      : e.past ? 'No escaneaste el QR de este evento.'
+        : 'Podrás escanearlo el día del evento, desde 1 h antes de empezar.';
   return (
     <div className="card form" style={{ gap: 12 }}>
       <div className="feed-row" style={{ gap: 14 }}>
         <Sello stamp={e.stamp} size={64} rotate={-8} empty={!e.hasStamp} />
         <span className="grow">
-          <b>{e.points > 0 ? `Asistir da ${e.points} puntos y el sello ${e.stamp.label}` : `Asistir da el sello ${e.stamp.label}`}</b>
-          <span className="t-soft" style={{ display: 'block', fontSize: 14 }}>{soft}</span>
-          <span className="t-soft" style={{ display: 'block', fontSize: 13, marginTop: 4 }}>Si te apuntas y no vas sin cancelar con 24 h de antelación, pierdes {e.penalty} puntos.</span>
+          <b>Escanear el QR del evento da {what}</b>
+          <span className="t-soft" style={{ display: 'block', fontSize: 14 }} aria-live="polite">{status}</span>
         </span>
       </div>
+      {e.checkinOpen && !e.checkedIn && (
+        <button type="button" className="btn btn--lime btn--block press" onClick={() => setScan(true)}><Icon name="camera" size={18} /> Escanear QR del evento</button>
+      )}
+      {e.canShowQr && !e.past && (
+        <button type="button" className="btn btn--primary btn--block press" onClick={() => setShowQr(true)}><Icon name="qr-code" size={18} /> Enseñar QR del evento</button>
+      )}
       {e.canSetPoints && (
-        <div className="pills" role="radiogroup" aria-label="Puntos por asistir (Junta)">
-          {EVENT_POINT_OPTIONS.map((v) => <button key={v} type="button" role="radio" aria-checked={e.points === v} aria-pressed={e.points === v} className="pill press" onClick={() => set(v)}>{v ? `+${v}` : 'Sin puntos'}</button>)}
+        <div className="field">
+          <span className="t-soft" style={{ fontSize: 13 }} id={`pts-${e.id}`}>Puntos por escanear el QR (solo Junta)</span>
+          <div className="pills" role="radiogroup" aria-labelledby={`pts-${e.id}`}>
+            {EVENT_POINT_OPTIONS.map((v) => <button key={v} type="button" role="radio" aria-checked={e.points === v} aria-pressed={e.points === v} className="pill press" onClick={() => set(v)}>{v ? `+${v}` : 'Sin puntos'}</button>)}
+          </div>
         </div>
       )}
+      {scan && <ScanModal event={e} onScan={onScan} onClose={() => setScan(false)} />}
+      {showQr && (
+        <QrModal title={`QR del evento · ${e.title}`} seed={[...e.id].reduce((n, c) => n + c.charCodeAt(0), 7)} label={`QR de ${e.title}`}
+          big={e.points > 0 ? `+${e.points} pts` : e.stamp.label} name={e.title}
+          hint={e.checkinOpen ? 'Que cada socio lo escanee con su móvil' : 'Se podrá escanear el día del evento, desde 1 h antes'}
+          footer={<p className="t-soft qr-foot num">{e.checkinCount} {e.checkinCount === 1 ? 'persona lo ha escaneado' : 'personas lo han escaneado'}</p>}
+          onClose={() => setShowQr(false)} />
+      )}
     </div>
-  );
-}
-
-// Los apuntados (entran por el enlace de entradas, fuera de la app). Solo los ven el
-// Eventos, RRHH y la Junta, que marcan quién vino: a esos les llegan el sello y los
-// puntos 24 h después del evento.
-function Attendees({ e, onChange }) {
-  const { api, toast } = useApp();
-  const q = useApi(api, 'event.attendees', { id: e.id }, [e.id]);
-  const [busy, setBusy] = useState(null);
-  const locked = !e.started || e.pointsGiven;
-  const toggle = async (p) => {
-    if (locked || busy) return;
-    setBusy(p.id);
-    try {
-      const r = await api('event.attendance', { id: e.id, person: p.id, on: !p.confirmed });
-      q.setData((d) => ({ ...d, people: r.people }));
-      onChange(r.event);
-    } catch (err) { toast(err.message); }
-    finally { setBusy(null); }
-  };
-  const confirmed = q.data?.people.filter((p) => p.confirmed).length ?? 0;
-  return (
-    <section className="form" style={{ gap: 10 }} aria-labelledby={`ap-${e.id}`}>
-      <div className="feed-row">
-        <h2 id={`ap-${e.id}`} className="t-h grow num" style={{ margin: 0 }}>Apuntados · {e.signupCount}</h2>
-        <span className="chip bg-lavender">Solo Junta, responsables, Eventos y RRHH</span>
-      </div>
-      <p className="t-soft" style={{ fontSize: 14, margin: 0 }} aria-live="polite">
-        {!e.started ? 'Podrás confirmar la asistencia el día del evento.'
-          : e.pointsGiven ? `Asistencia cerrada: los puntos se dieron el ${e.pointsAt}.`
-          : <>Marca quién ha venido. Los puntos y el sello se dan el {e.pointsAt}; quien no venga sin haber cancelado con 24 h pierde {e.penalty}. <b className="num">{confirmed} {confirmed === 1 ? 'confirmado' : 'confirmados'}</b></>}
-      </p>
-      <Load q={q} skeleton={<Skeleton h={72} n={3} />}>
-        {(d) => d.people.length === 0 ? <Empty icon="users" title="Aún no se ha apuntado nadie">Se apuntan con el enlace de entradas.</Empty> : (
-          <ul style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {d.people.map((p) => (
-              <li key={p.id} className="card feed-row" style={{ padding: 12, gap: 12 }}>
-                <Avatar person={p} size={44} />
-                <span className="grow" style={{ minWidth: 0 }}>
-                  <a href={`#/persona/${p.id}`} style={{ fontWeight: 700, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</a>
-                  <span className="t-soft" style={{ display: 'block', fontSize: 14 }}>{p.career} · {p.course}</span>
-                  {p.cancel === 'a-tiempo' && <span className="chip bg-cyan" style={{ marginTop: 4 }}>Canceló a tiempo</span>}
-                  {p.cancel === 'tarde' && <span className="chip bg-yellow" style={{ marginTop: 4 }}>Canceló con menos de 24 h</span>}
-                  {p.penalized && <span className="chip num" style={{ marginTop: 4, marginLeft: 4, background: 'var(--danger)', color: '#fff' }}>-{e.penalty} puntos</span>}
-                </span>
-                {p.cancel === 'a-tiempo' ? null : <button type="button" className={`btn press ${p.confirmed ? 'btn--lime' : 'btn--soft'}`} style={{ minHeight: 38, padding: '0 14px', fontSize: 14, gap: 6, borderRadius: 999 }}
-                  aria-pressed={p.confirmed} aria-label={`Asistió: ${p.name}`} disabled={locked || busy === p.id} onClick={() => toggle(p)}>
-                  {p.confirmed && <Icon name="check" size={15} stroke={3} />}Asistió
-                </button>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Load>
-    </section>
   );
 }
 
@@ -350,6 +334,7 @@ export function Evento({ params }) {
             </div>
           ) : <p className="t-soft" style={{ fontSize: 14, margin: 0 }}>Aún no hay enlace de entradas.</p>)}
           {e.photosUrl && <a className="btn btn--soft btn--block press" href={e.photosUrl} target="_blank" rel="noreferrer"><Icon name="camera" size={18} /> Ver las fotos</a>}
+          <EventCheckin e={e} onChange={(ev) => q.setData({ event: ev })} />
           {e.canSetPoints && (
             <>
               <EventPhoto e={e} onChange={(ev) => q.setData({ event: ev })} />
@@ -357,8 +342,6 @@ export function Evento({ params }) {
               <LinkForm key={`al${e.id}`} e={e} action="event.album" field="photosUrl" label="Enlace a la carpeta de fotos" onChange={(ev) => q.setData({ event: ev })} />
             </>
           )}
-          <EventPoints e={e} onChange={(ev) => q.setData({ event: ev })} />
-          {e.canSeeAttendees && <Attendees e={e} onChange={(ev) => q.setData({ event: ev })} />}
         </div>
       )}
     </Load>
