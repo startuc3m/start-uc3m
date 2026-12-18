@@ -1,3 +1,20 @@
+# Start UC3M · web y panel de socios
+
+Esta carpeta parte de la rama `feat/panel-demo` de `startuc3m/start-uc3m` (commit `e9fe90f`) y añade la estructura de trabajo del panel de socios.
+
+## Panel de socios
+
+El prototipo navegable está en `/panel/demo/` (código en `src/panel/demo/`).
+
+- **Qué es y qué reglas tiene:** `AGENTS.md`
+- **Cómo se trabaja aquí con Claude Code:** `docs/guias/como-trabajamos.md`
+- **Toda la documentación:** `docs/README.md`
+- **Skills y plugins del proyecto:** `SKILLS.md`
+
+---
+
+Lo que sigue es el README original del repo.
+
 <div align="center">
 
 <a href="https://www.startuc3m.es">

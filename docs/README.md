@@ -1,4 +1,42 @@
-# Documentación de la web de Start UC3M
+# Documentación
+
+Índice de una línea por documento. Si creas, mueves o archivas uno, actualiza esta página.
+
+## Producto
+- `producto/vision.md`: para quién es el panel y qué tiene que conseguir.
+- `producto/roadmap.md`: orden de las funcionalidades y estado de cada una.
+
+## Referencia
+- `panel-modelo.md`: las 15 tablas, sus campos, los flujos (pago → acceso, check-in por QR) y qué puede hacer cada rol.
+
+## Decisiones
+- `decisiones/`: un fichero por decisión (ADR). No se editan: si una decisión cambia, se escribe otra que la sustituye. La lista está en `decisiones/README.md`.
+
+## Trabajo en curso
+- `specs/NNN-nombre/`: una carpeta por funcionalidad, con `spec.md`, `plan.md` y `tasks.md`.
+- `specs/_plantillas/`: las plantillas de esos tres ficheros.
+- `specs/archivo/`: funcionalidades terminadas.
+- `estado/HANDOFF.md`: dónde lo dejó la última sesión. Se sobrescribe.
+- `estado/PROGRESO.md`: historial de lo terminado. Solo se añade.
+
+## Guías
+- `guias/como-trabajamos.md`: los seis pasos por funcionalidad y cómo se mantiene al día la documentación.
+- `guias/datos-de-ejemplo.md`: qué trae `supabase/seed.sql`, con qué cuentas probar cada caso y cómo ponerles contraseña.
+
+## Investigación
+- `investigacion/skills-y-estructura.md`: informe del 17/12/2026 con las 99 skills revisadas y el porqué de esta estructura.
+
+En la raíz: `AGENTS.md` (reglas para agentes), `SKILLS.md` (skills y plugins) y `CHANGELOG.md` (cambios).
+
+---
+
+# Documentación heredada del repo (web pública)
+
+Los ficheros numerados (`01-empezar.md` a `11-problemas.md`), `decisiones.md`, `socios.md`, `panel-contrato.md`, `startcamp-perfil.md` y la carpeta `web/` vienen de la rama original y describen la web pública y el sistema de pago. Ojo: `panel-contrato.md` describe el sistema antiguo de asistencia; lo vigente para el panel es `panel-modelo.md`. Las decisiones del panel están en `decisiones/`; `decisiones.md` es el registro de la web.
+
+Su índice original:
+
+## Documentación de la web de Start UC3M
 
 Todo lo que hace falta para entender, cambiar y mantener [startuc3m.es](https://www.startuc3m.es). Está escrita para el equipo de IT de ahora y para quien entre después: si algo no está aquí, es un fallo de la documentación, así que añádelo.
 
