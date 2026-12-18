@@ -1,0 +1,15 @@
+{
+  "enabledPlugins": {
+    "stripe@claude-plugins-official": true
+  },
+  "permissions": {
+    "ask": [
+      "Bash(git push *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)"
+    ]
+  }
+}

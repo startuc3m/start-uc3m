@@ -28,6 +28,19 @@ pnpm-debug.log*
 data/*.json
 data/*.csv
 
+# --- Añadido para el panel de socios ---
+# Secretos
+secrets/
+# Ajustes personales de Claude Code
+CLAUDE.local.md
+.claude/settings.local.json
+# Dependencias y builds
+node_modules/
+supabase/.temp/
+# Varios
+Thumbs.db
+.probe
+
 # Start Skills: generado en el build desde Notion
 src/data/startskills.generated.json
 public/startskills/
