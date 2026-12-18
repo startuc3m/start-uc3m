@@ -4,6 +4,7 @@
 // El estado de la demo vive en localStorage para que «Me interesa», los sellos o
 // el perfil sobrevivan a una recarga; «Reiniciar demo» lo borra.
 import { AUTHORIZED, DEMO_CODE, DEMO_PASSWORD, LEGACY_MEMBERS, NEXT_MEMBER_NUMBER, POINTS_BASE, STARTER_OF_MONTH, VIEW_AS, canSetEventPoints, canShowEventQr, CHECKINS_SEED, CHECKIN_BEFORE_H, NOW, canManage, canPublish, titleLabel, LOOKING, STARTUPS, TODAY, CVS, EVENTS, FEED, ME, OFFERS, PEOPLE, STAMPS, COMPANIES, TYPE_COUNTS, FAMILIES, TYPE_NAMES, familyOf, levelFor } from './data.js';
+import { assertProfileLinks, instagramUser, linkedinUser } from './links.js';
 
 const KEY = 'start-panel-demo';
 
@@ -305,13 +306,16 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
       if (!f.university || !String(f.career ?? '').trim() || !f.course) throw new Error('Estudios: falta universidad, carrera o curso.');
       if (!f.privacy) throw new Error('Para terminar, acepta la política de privacidad.');
       if (p.title === 'starter' && !f.department) throw new Error('Elige tu departamento.');
+      // Enlaces: la pantalla ya les añade https:// y quita la @; aquí se comprueba como lo hará la base de datos.
+      const links = { linkedin: String(f.linkedin ?? '').trim(), instagram: instagramUser(f.instagram), web: String(f.web ?? '').trim(), other: String(f.other ?? '').trim() };
+      assertProfileLinks(links);
       const name = `${firstName} ${lastName}`;
       // Cuenta nueva: empieza sin puntos ni sellos (en la demo, con otra id que la de Álvaro).
       state.me = {
         ...state.me, id: 'nuevo', fresh: true, stamps: [], name, initials: (firstName[0] + lastName[0]).toUpperCase(), phone, university: f.university, career: f.career.trim(), course: f.course,
         title: p.title, department: p.title === 'starter' ? f.department : null, number: p.number, type: f.type || null, bio: f.bio ?? '', photo: Boolean(f.photo),
         interests: f.interests ?? [], looking: f.looking ?? null, cv: f.cv ?? null, public_consent: f.gente !== false, news: Boolean(f.news),
-        links: { ...state.me.links, email: p.email, linkedin: f.linkedin ?? '', instagram: String(f.instagram ?? '').replace(/^@/, ''), web: f.web ?? '', other: f.other ?? '' },
+        linkedin: links.linkedin, links: { ...state.me.links, email: p.email, linkedin: linkedinUser(links.linkedin), instagram: links.instagram, web: links.web, other: links.other },
         onboarded: true,
       };
       if (LEGACY_MEMBERS.some((x) => x.email === p.email)) state.claimed = [...new Set([...state.claimed, p.email])];
@@ -434,7 +438,7 @@ export function createDemoApi({ storage = safeStorage(), wait = sleep } = {}) {
     'profile.update': (input) => {
       const name = String(input.name ?? '').trim();
       if (!name) throw new Error('Nombre: revisa este campo.');
-      if (input.linkedin && !/^https:\/\/(www\.)?linkedin\.com\//.test(input.linkedin)) throw new Error('LinkedIn: pega el enlace completo de tu perfil.');
+      assertProfileLinks({ linkedin: input.linkedin, instagram: input.links?.instagram, web: input.links?.web, other: input.links?.other });
       state.me = { ...state.me, ...input, name, initials: name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() };
       save();
       return actions.me();

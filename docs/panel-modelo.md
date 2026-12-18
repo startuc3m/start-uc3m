@@ -50,7 +50,7 @@ Convenciones: `uuid` con `gen_random_uuid()`, `timestamptz default now()`, `upda
 | looking | text, «qué busco / qué ofrezco» (una frase) |
 | interests | text[] |
 | cv_path | text (Storage). Opcional; visible para los demás socios con acceso (decisión 0009) |
-| linkedin, instagram, web, other_link | text |
+| linkedin, instagram, web, other_link | text, null si no hay. Checks: `linkedin` empieza por `https://linkedin.com/` o `https://www.linkedin.com/`; `web` y `other_link` por `https://`; `instagram` es el usuario sin @ (`^[A-Za-z0-9._]{1,30}$`). El formulario añade `https://` y quita la @ antes de guardar |
 | personality | enum de los 16 códigos (INTJ…ESFP) |
 | profile_visible | boolean default false |
 | privacy_accepted_at | timestamptz not null |

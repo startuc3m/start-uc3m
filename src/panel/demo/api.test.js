@@ -40,6 +40,8 @@ describe('api de la demo', () => {
     const { api } = make();
     await expect(api('profile.update', { name: '  ' })).rejects.toThrow('Nombre');
     await expect(api('profile.update', { name: 'Álvaro', linkedin: 'linkedin.com/x' })).rejects.toThrow('LinkedIn');
+    await expect(api('profile.update', { name: 'Álvaro', links: { web: 'javascript:alert(1)' } })).rejects.toThrow('Web');
+    await expect(api('profile.update', { name: 'Álvaro', links: { instagram: '@alvaro' } })).rejects.toThrow('Instagram');
     expect((await api('profile.update', { name: 'Álvaro Pérez' })).me.initials).toBe('ÁP');
   });
 

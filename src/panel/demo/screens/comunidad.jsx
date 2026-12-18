@@ -2,6 +2,7 @@ import { useDeferredValue, useState } from 'react';
 import Icon from '../ui/Icon.jsx';
 import { Avatar, Carne, Empty, FakeQr, Load, OfferLogo, Sello, Sellos, Sheet, Skeleton, Stack, TypeTag, roleLine, useApp } from '../ui/pieces.jsx';
 import { go, useApi } from '../router.js';
+import { safeUrl } from '../links.js';
 
 const COM_TABS = [['gente', '/comunidad', 'Gente'], ['ranking', '/comunidad/ranking', 'Ranking'], ['mapa', '/comunidad/mapa', 'Mapa']];
 // Cabecera común de Comunidad: título grande y las pestañas.
@@ -104,7 +105,7 @@ function Ficha({ id, compact = false }) {
         <div className="ficha">
           <Carne person={x} />
           <div style={{ display: 'flex', gap: 8 }}>
-            <a className="btn btn--primary btn--block press" href={x.linkedin} target="_blank" rel="noreferrer">Ver LinkedIn</a>
+            {safeUrl(x.linkedin) && <a className="btn btn--primary btn--block press" href={safeUrl(x.linkedin)} target="_blank" rel="noreferrer">Ver LinkedIn</a>}
             <button className="btn btn--soft btn--icon press" aria-label={`Compartir el perfil de ${x.name}`} onClick={() => share(x, toast)}><Icon name="share" /></button>
           </div>
           {x.cv && (

@@ -3,6 +3,7 @@ import Icon from '../ui/Icon.jsx';
 import { Avatar, Carne, Logo, useApp } from '../ui/pieces.jsx';
 import { back, go } from '../router.js';
 import { normalizePhone } from '../api.js';
+import { normalizeProfileLinks } from '../links.js';
 import { FAMILIES, TYPE_NAMES, UNIVERSIDADES } from '../data.js';
 
 // Acceso y alta (docs/specs/001-acceso-y-pago). Dos caminos:
@@ -264,9 +265,10 @@ export function Alta({ params = {} }) {
   const [prefill, setPrefill] = useState(null);
   const [f, setF] = useState(EMPTY);
   const [err, setErr] = useState('');
+  const [linkErr, setLinkErr] = useState({});
   const [busy, setBusy] = useState(false);
   useEffect(() => { api('alta.prefill').then((r) => setPrefill(r.prefill)).catch((x) => setErr(x.message)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const set = (k) => (e) => { setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e })); setErr(''); };
+  const set = (k) => (e) => { setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e })); setErr(''); setLinkErr((x) => (x[k] ? { ...x, [k]: '' } : x)); };
 
   // El paso del departamento solo existe para los starters: los socios no lo ven (van «de 6»).
   const steps = ALL_STEPS.filter(([k]) => k !== 'departamento' || prefill?.title === 'starter');
@@ -287,6 +289,14 @@ export function Alta({ params = {} }) {
 
   const next = async () => {
     if (missing || busy) return;
+    // Enlaces: se les añade https:// (y se quita la @ de Instagram) antes de seguir. Si aun así no valen,
+    // el error sale debajo del campo y no se avanza: la base de datos los rechazaría al terminar.
+    if (key === 'enlaces') {
+      const { values, errors } = normalizeProfileLinks({ linkedin: f.linkedin, instagram: f.instagram, web: f.web, other: f.other });
+      setF((x) => ({ ...x, ...values }));
+      setLinkErr(errors);
+      if (Object.keys(errors).length) return;
+    }
     if (n < steps.length) return go(`/alta/${n + 1}`, { replace: true });
     setBusy(true); setErr('');
     try {
@@ -380,12 +390,12 @@ export function Alta({ params = {} }) {
         </>}
 
         {key === 'enlaces' && <>
-          <Field id="a-li" label="LinkedIn" type="url" inputMode="url" autoCapitalize="off" placeholder="linkedin.com/in/…" value={f.linkedin} onChange={set('linkedin')} />
+          <Field id="a-li" label="LinkedIn" type="url" inputMode="url" autoCapitalize="off" placeholder="linkedin.com/in/…" value={f.linkedin} onChange={set('linkedin')} err={linkErr.linkedin} />
           <div className="alta-2col">
-            <Field id="a-ig" label="Instagram" autoCapitalize="off" placeholder="@usuario" value={f.instagram} onChange={set('instagram')} />
-            <Field id="a-w" label="Web" inputMode="url" autoCapitalize="off" placeholder="tuweb.com" value={f.web} onChange={set('web')} />
+            <Field id="a-ig" label="Instagram" autoCapitalize="off" placeholder="@usuario" value={f.instagram} onChange={set('instagram')} err={linkErr.instagram} />
+            <Field id="a-w" label="Web" inputMode="url" autoCapitalize="off" placeholder="tuweb.com" value={f.web} onChange={set('web')} err={linkErr.web} />
           </div>
-          <Field id="a-o" label="Otro enlace" inputMode="url" autoCapitalize="off" placeholder="Portfolio, GitHub…" value={f.other} onChange={set('other')} />
+          <Field id="a-o" label="Otro enlace" inputMode="url" autoCapitalize="off" placeholder="Portfolio, GitHub…" value={f.other} onChange={set('other')} err={linkErr.other} />
           <CvPicker cv={f.cv} onChange={(cv) => setF((x) => ({ ...x, cv }))} />
         </>}
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '../ui/Icon.jsx';
 import { Avatar, Empty, FakeQr, Load, Rolling, Sello, Skeleton, roleLine, useApp } from '../ui/pieces.jsx';
 import { go, useApi } from '../router.js';
+import { safeUrl } from '../links.js';
 import { ComunidadHead, PageTitle } from './comunidad.jsx';
 
 // Puntos y Starter del mes. Se suman los puntos de cada evento cuyo QR escaneas, al momento.
@@ -63,7 +64,7 @@ export function StarterMes({ s, compact = false }) {
       </div>
       <div className="som-foot">
         <span className="som-pts"><b className="num">{s.points}</b> pts</span>
-        <a className="som-in press" href={s.person.linkedin} target="_blank" rel="noreferrer" aria-label={`LinkedIn de ${first}`}><Icon name="linkedin" size={18} /></a>
+        {safeUrl(s.person.linkedin) && <a className="som-in press" href={safeUrl(s.person.linkedin)} target="_blank" rel="noreferrer" aria-label={`LinkedIn de ${first}`}><Icon name="linkedin" size={18} /></a>}
         {compact ? <a className="btn btn--lime press som-cta" href="#/comunidad/ranking">Ver ranking <Icon name="chevron-right" size={16} /></a>
           : <a className="btn btn--lime press som-cta" href={`#/persona/${s.person.id}`}>Ver perfil <Icon name="chevron-right" size={16} /></a>}
       </div>

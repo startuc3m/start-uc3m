@@ -4,6 +4,7 @@ import { Avatar, Carne, Load, OfferLogo, Sellos, Skeleton, useApp } from '../ui/
 import { back, useApi } from '../router.js';
 import { PageTitle } from './comunidad.jsx';
 import { FAMILIES, TYPE_NAMES, UNIVERSIDADES, familyOf } from '../data.js';
+import { linkedinUser, normalizeProfileLinks, safeUrl } from '../links.js';
 
 export function Perfil() {
   const { api, me, toast, wide } = useApp();
@@ -71,15 +72,22 @@ export function Editar() {
   const { api, me, toast, refreshMe } = useApp();
   const [f, setF] = useState({ name: me.name, university: me.university ?? '', career: me.career, course: me.course, linkedin: me.linkedin, bio: me.bio, type: me.type, instagram: me.links?.instagram ?? '', web: me.links?.web ?? '' });
   const [err, setErr] = useState(null);
+  const [linkErr, setLinkErr] = useState({});
   const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setLinkErr((x) => (x[k] ? { ...x, [k]: '' } : x)); };
   const save = async (e) => {
     e.preventDefault();
-    setBusy(true); setErr(null);
+    setErr(null);
+    // Enlaces: se les añade https:// (y se quita la @ de Instagram) antes de guardar. Si aun así
+    // no valen, el error sale debajo del campo: la base de datos los rechazaría.
+    const { values, errors } = normalizeProfileLinks({ linkedin: f.linkedin, instagram: f.instagram, web: f.web });
+    setF((x) => ({ ...x, ...values }));
+    setLinkErr(errors);
+    if (Object.keys(errors).length) return;
+    setBusy(true);
     try {
       const { instagram, web, ...rest } = f;
-      const handle = /linkedin\.com\/in\/([^/?#]+)/.exec(f.linkedin)?.[1] ?? me.links?.linkedin;
-      await api('profile.update', { ...rest, links: { ...me.links, linkedin: handle, instagram: instagram.replace(/^@/, '').trim(), web: web.trim() } });
+      await api('profile.update', { ...rest, linkedin: values.linkedin, links: { ...me.links, linkedin: linkedinUser(values.linkedin), instagram: values.instagram, web: values.web } });
       await refreshMe();
       toast('Perfil guardado');
       back('/perfil');
@@ -88,7 +96,8 @@ export function Editar() {
       setErr({ field: field === 'nombre' ? 'name' : field, message: e2.message });
     } finally { setBusy(false); }
   };
-  const fieldErr = (k) => err?.field === k ? { 'aria-invalid': true, 'aria-describedby': `e-${k}` } : {};
+  const errOf = (k) => linkErr[k] || (err?.field === k ? err.message : '');
+  const fieldErr = (k) => errOf(k) ? { 'aria-invalid': true, 'aria-describedby': `e-${k}` } : {};
   return (
     <>
       <PageTitle eyebrow="Mi perfil">Edita tu perfil</PageTitle>
@@ -104,10 +113,10 @@ export function Editar() {
           <div className="field"><label htmlFor="p-c">Carrera</label><input id="p-c" className="input" value={f.career} onChange={set('career')} /></div>
           <div className="field"><label htmlFor="p-cu">Curso</label><select id="p-cu" className="input" value={f.course} onChange={set('course')}>{['1.º', '2.º', '3.º', '4.º', '5.º', 'Máster'].map((c) => <option key={c}>{c}</option>)}</select></div>
         </div>
-        <div className="field"><label htmlFor="p-l">LinkedIn</label><input id="p-l" className="input" type="url" inputMode="url" value={f.linkedin} onChange={set('linkedin')} {...fieldErr('linkedin')} />{err?.field === 'linkedin' && <p id="e-linkedin" className="err">{err.message}</p>}</div>
+        <div className="field"><label htmlFor="p-l">LinkedIn</label><input id="p-l" className="input" type="url" inputMode="url" value={f.linkedin} onChange={set('linkedin')} placeholder="linkedin.com/in/…" autoCapitalize="off" {...fieldErr('linkedin')} />{errOf('linkedin') && <p id="e-linkedin" className="err">{errOf('linkedin')}</p>}</div>
         <div className="form-row">
-          <div className="field"><label htmlFor="p-ig">Instagram</label><input id="p-ig" className="input" value={f.instagram} onChange={set('instagram')} placeholder="@usuario" autoCapitalize="off" /></div>
-          <div className="field"><label htmlFor="p-w">Web</label><input id="p-w" className="input" value={f.web} onChange={set('web')} placeholder="tuweb.com" inputMode="url" autoCapitalize="off" /></div>
+          <div className="field"><label htmlFor="p-ig">Instagram</label><input id="p-ig" className="input" value={f.instagram} onChange={set('instagram')} placeholder="@usuario" autoCapitalize="off" {...fieldErr('instagram')} />{errOf('instagram') && <p id="e-instagram" className="err">{errOf('instagram')}</p>}</div>
+          <div className="field"><label htmlFor="p-w">Web</label><input id="p-w" className="input" value={f.web} onChange={set('web')} placeholder="tuweb.com" inputMode="url" autoCapitalize="off" {...fieldErr('web')} />{errOf('web') && <p id="e-web" className="err">{errOf('web')}</p>}</div>
         </div>
         <div className="field"><label htmlFor="p-b">Una frase sobre ti</label><input id="p-b" className="input" value={f.bio} onChange={set('bio')} maxLength={90} /></div>
         <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -122,7 +131,7 @@ export function Editar() {
             ))}
           </div>
         </fieldset>
-        {err && !['name', 'linkedin'].includes(err.field) && <p className="err" role="alert">{err.message}</p>}
+        {err && !['name', 'linkedin', 'instagram', 'web'].includes(err.field) && <p className="err" role="alert">{err.message}</p>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn--ghost press" onClick={() => back('/perfil')}>Cancelar</button>
           <button className="btn btn--primary press" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</button>
@@ -152,13 +161,14 @@ export const LINKS = [
   ['web', 'Web', 'globe', (v) => (v.startsWith('http') ? v : `https://${v}`), (v) => v.replace(/^https?:\/\//, '')],
 ];
 function Enlaces({ me }) {
-  const set = LINKS.filter(([k]) => me.links?.[k]);
+  // Solo se pintan los enlaces que safeUrl da por buenos (https: o mailto:).
+  const set = LINKS.filter(([k, , , href]) => me.links?.[k] && safeUrl(href(me.links[k])));
   return (
     <section aria-labelledby="links-t">
       <div className="section-h" style={{ marginBottom: 4 }}><h2 id="links-t" className="t-h">Tus enlaces</h2><a className="link" href="#/perfil/editar">Editar</a></div>
       <ul className="card links">
         {set.map(([k, label, icon, href, show]) => (
-          <li key={k}><a className="link-row press" href={href(me.links[k])} target="_blank" rel="noreferrer"><Icon name={icon} className="set-ico" /><span className="grow"><span className="t-soft" style={{ display: 'block', fontSize: 13 }}>{label}</span><span className="link-val">{show(me.links[k])}</span></span></a></li>
+          <li key={k}><a className="link-row press" href={safeUrl(href(me.links[k]))} target="_blank" rel="noreferrer"><Icon name={icon} className="set-ico" /><span className="grow"><span className="t-soft" style={{ display: 'block', fontSize: 13 }}>{label}</span><span className="link-val">{show(me.links[k])}</span></span></a></li>
         ))}
         {set.length < LINKS.length && <li><a className="link-row link-row--add press" href="#/perfil/editar"><Icon name="plus" className="set-ico" /><span className="grow">Añadir {LINKS.filter(([k]) => !me.links?.[k]).map(([, l]) => l.toLowerCase()).join(' o ')}</span></a></li>}
       </ul>
